@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Build the slaves into dist/. Run tools/setup once before the first build.
+#   tools/build              all games
+#   tools/build 688          one game (a directory with a game.conf)
+#
+# A game's game.conf is a list of shell assignments:
+#   SOURCE        main source file, relative to the game directory
+#   SLAVE_FILE    name of the slave in dist/
+#   VASM_FLAGS    assembler flags (default: -m68000 -x -devpac -Fhunkexe -nosym)
+#   INCLUDES      extra include directories, relative to the game directory (src/ is first)
+#   DEFINES       assembler defines for the slave in dist/, optional
+# A game can have a game.sh with a function game_check. The build calls it first, in the
+# game directory. It stops the build with `die MESSAGE` when an input is missing.
+#
+# For a test build with other defines, set DEFINES and OUT:
+#   DEFINES="-DDEVELOPER=1" OUT=test.slave tools/build 688
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+TC="$REPO/toolchain"
+VASM="$TC/bin/vasmm68k_mot"
+die() { echo "build: $*" >&2; exit 1; }
+[ -x "$VASM" ] || die "no toolchain. Run tools/setup first."
+
+USER_DEFINES="${DEFINES-}"; USER_DEFINES_SET="${DEFINES+1}"; USER_OUT="${OUT-}"
+cd "$REPO"
+[ $# -gt 0 ] || set -- $(for f in */game.conf; do dirname "$f"; done)
+[ -z "$USER_OUT" ] || [ $# -eq 1 ] || die "OUT needs one game"
+mkdir -p dist
+for game in "$@"; do
+  game="${game%/}"
+  [ -f "$REPO/$game/game.conf" ] || die "no $game/game.conf"
+  (
+    cd "$REPO/$game"
+    unset SOURCE SLAVE_FILE VASM_FLAGS INCLUDES DEFINES
+    . ./game.conf
+    [ -z "$USER_DEFINES_SET" ] || DEFINES="$USER_DEFINES"
+    if [ -f game.sh ]; then . ./game.sh; fi
+    if declare -F game_check > /dev/null; then game_check; fi
+    out="${USER_OUT:-$REPO/dist/$SLAVE_FILE}"
+    incs=(-Isrc)
+    for inc in ${INCLUDES:-}; do incs+=(-I"$inc"); done
+    incs+=(-I"$REPO/tools/include" -I"$TC/WHDLoad/Include" -I"$TC/WHDLoad/Src/sources" -I"$TC/ndk/Include_I")
+    # shellcheck disable=SC2086  # flag lists are split into words on purpose
+    "$VASM" ${VASM_FLAGS:--m68000 -x -devpac -Fhunkexe -nosym} ${DEFINES:-} "${incs[@]}" -quiet -o "$out" "$SOURCE" \
+      || { rm -f "$out"; die "the build of $game failed"; }
+    echo "${out#"$REPO"/} ($game, $(wc -c < "$out") bytes)"
+  )
+done

@@ -1,0 +1,6 @@
+# Inputs that the builder supplies (see README.md, "What the builder must supply"),
+# unpacked copies of them, the converted PC pictures, and Python caches.
+originals/
+work/
+art/
+__pycache__/

@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Install the build toolchain in toolchain/ at the repository root. Run it once.
+#   tools/setup
+# Debian packages that it needs: build-essential wget lhasa
+#   sudo apt install build-essential wget lhasa
+# It downloads three archives to toolchain/downloads/ and unpacks them:
+#   vasm          the assembler, built from source      http://sun.hasenbraten.de/vasm/
+#   WHDLoad_dev   WHDLoad include files and sources     https://whdload.de/
+#   NDK 3.2       Amiga system include files            https://aminet.net/package/dev/misc/NDK3.2
+# A file that is already in toolchain/downloads/ is not downloaded again. If a download
+# fails, get the file with a browser and put it there. The vasm site can refuse wget (403).
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+TC="$REPO/toolchain"
+DL="$TC/downloads"
+mkdir -p "$DL" "$TC/bin"
+
+for cmd in gcc make wget lha; do
+  command -v "$cmd" > /dev/null || { echo "setup: '$cmd' is missing: sudo apt install build-essential wget lhasa" >&2; exit 1; }
+done
+
+fetch() {  # fetch FILE URL
+  [ -s "$DL/$1" ] && return 0
+  echo "download $2"
+  wget -nv -O "$DL/$1.part" "$2" || { rm -f "$DL/$1.part"; echo "setup: the download failed. Get $2 with a browser and save it as toolchain/downloads/$1" >&2; exit 1; }
+  mv "$DL/$1.part" "$DL/$1"
+}
+
+fetch vasm.tar.gz http://sun.hasenbraten.de/vasm/release/vasm.tar.gz
+fetch WHDLoad_dev.lha https://whdload.de/whdload/WHDLoad_dev.lha
+fetch NDK3.2.lha https://aminet.net/dev/misc/NDK3.2.lha
+
+if [ ! -x "$TC/bin/vasmm68k_mot" ]; then
+  echo "build vasm"
+  rm -rf "$TC/src" && mkdir -p "$TC/src"
+  tar xzf "$DL/vasm.tar.gz" -C "$TC/src"
+  make -C "$TC/src/vasm" CPU=m68k SYNTAX=mot > "$TC/src/vasm-build.log" 2>&1 || { tail -20 "$TC/src/vasm-build.log" >&2; exit 1; }
+  cp "$TC/src/vasm/vasmm68k_mot" "$TC/bin/"
+fi
+
+if [ ! -f "$TC/WHDLoad/Include/whdload.i" ]; then
+  echo "unpack the WHDLoad developer archive"
+  rm -rf "$TC/WHDLoad" "$TC/whd.tmp" && mkdir -p "$TC/whd.tmp"
+  (cd "$TC/whd.tmp" && lha xq "$DL/WHDLoad_dev.lha" > /dev/null)
+  mv "$TC/whd.tmp/WHDLoad" "$TC/WHDLoad" && rm -rf "$TC/whd.tmp"
+fi
+
+if [ ! -f "$TC/ndk/Include_I/exec/types.i" ]; then
+  echo "unpack the NDK include files"
+  rm -rf "$TC/ndk" "$TC/ndk.tmp" && mkdir -p "$TC/ndk.tmp" "$TC/ndk"
+  (cd "$TC/ndk.tmp" && lha xq "$DL/NDK3.2.lha" > /dev/null)
+  mv "$TC/ndk.tmp/Include_I" "$TC/ndk/Include_I" && rm -rf "$TC/ndk.tmp"
+fi
+
+echo "the toolchain is ready in toolchain/"
