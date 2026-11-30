@@ -1,4 +1,4 @@
-# Enhanced WHDLoad slaves: 688 Attack Sub and Powermonger
+# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger and Simulcra
 
 This repository has improved WHDLoad slaves for Amiga games. A slave is the small file
 that lets WHDLoad run a game from a hard disk. Each slave here is the original slave of
@@ -8,6 +8,7 @@ the game with extra features.
 |---|---|---|---|
 | 688 Attack Sub | `dist/688AttackSub.slave` | [688 Attack Sub slave 1.2](https://www.whdload.de/games/688AttackSub.html) by JOTD | the graphics of the PC VGA version |
 | Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
+| Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
 
 The authors of the original slaves did the hard work: they made these games run from a
 hard disk. The enhanced slaves only add to that work. Each slave keeps the full credits
@@ -31,7 +32,7 @@ You do not have to change anything else. No tooltypes are necessary.
 |---|---|
 | `dist/` | the built slaves, ready to copy |
 | `images/` | comparison screenshots, in one directory for each game |
-| `688/`, `powermonger/` | one directory for each game: source and one `README.md` |
+| `688/`, `powermonger/`, `simulcra/` | one directory for each game: source and one `README.md` |
 | `tools/` | the setup and build scripts that all games share |
 
 ## 688 Attack Sub
@@ -63,12 +64,12 @@ Technical details: [`688/README.md`](688/README.md).
 
 ## Powermonger
 
-The original game does one step of the game world for each picture that it draws. So on
-a faster Amiga the whole game runs too fast, and on a slow Amiga the picture updates
+The original game does one step of the game world for each frame that it draws. So on
+a faster Amiga the whole game runs too fast, and on a slow Amiga the screen updates
 only a few times each second.
 
 The enhanced slave separates the two. The game world always runs at the speed of an
-Amiga 500. The machine draws as many pictures as it can between the steps of the world.
+Amiga 500. The machine draws as many frames as it can between the steps of the world.
 The result is a much higher frame rate on an accelerated Amiga, with the game speed that
 the designers intended.
 
@@ -87,6 +88,45 @@ on machines with a 68020 or better and fast memory.
 The options of the original slave still work.
 
 Technical details: [`powermonger/README.md`](powermonger/README.md).
+
+## Simulcra
+
+The original slave puts the whole game in chip memory. An accelerator card reads chip
+memory only at about the speed of an Amiga 500. So the game draws about 10 frames each
+second on an Amiga 500, and also on a much faster Amiga.
+
+The enhanced slave does these things:
+
+- It moves the game engine to fast memory, where a fast CPU can run it at full speed.
+- It gives the game fast memory for its own data.
+- It keeps the game at the speed of an Amiga 500. The game world changes 20 times each
+  second on every machine.
+- It draws as many frames as the machine can. Between two changes of the game world it
+  puts the camera and all objects at the positions in between, so the movement is smooth.
+- It draws the ground 1.8 times as far ahead.
+- It opens the map view faster: without the fades, and without the draw of empty parts
+  of the map.
+
+Frame rates measured in the FS-UAE emulator, in the first level:
+
+| Machine | Original slave | Enhanced slave |
+|---|---|---|
+| Amiga 500 (68000) | 10 | 10 |
+| 68020 at 33 MHz with fast memory | 10 | 29 to 44 |
+
+The numbers are frames each second. The gain needs a 68020 or better and fast memory.
+
+The picture shows the original slave and the enhanced slave at the same place of the
+first level, with the same direction of view. The enhanced slave draws the ground further
+ahead.
+
+![Comparison of the original slave and the enhanced slave](images/simulcra/pair.png)
+
+If the icon of the game has the tooltype `NoCache`, remove it.
+
+The options of the original slave still work.
+
+Technical details: [`simulcra/README.md`](simulcra/README.md).
 
 ## Build
 
