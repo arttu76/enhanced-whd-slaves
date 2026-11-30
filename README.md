@@ -1,4 +1,4 @@
-# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger and Simulcra
+# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger, Shuttle and Simulcra
 
 This repository has improved WHDLoad slaves for Amiga games. A slave is the small file
 that lets WHDLoad run a game from a hard disk. Each slave here is the original slave of
@@ -8,6 +8,7 @@ the game with extra features.
 |---|---|---|---|
 | 688 Attack Sub | `dist/688AttackSub.slave` | [688 Attack Sub slave 1.2](https://www.whdload.de/games/688AttackSub.html) by JOTD | the graphics of the PC VGA version |
 | Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
+| Shuttle | `dist/Shuttle.slave` | [Shuttle slave 1.0](https://www.whdload.de/games/Shuttle.html) by Codetapper/Action and JOTD | a higher frame rate and more detailed 3D graphics on fast Amigas, and fixes for bugs that could leave the screen black for the whole game |
 | Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
 
 The authors of the original slaves did the hard work: they made these games run from a
@@ -32,7 +33,7 @@ You do not have to change anything else. No tooltypes are necessary.
 |---|---|
 | `dist/` | the built slaves, ready to copy |
 | `images/` | comparison screenshots, in one directory for each game |
-| `688/`, `powermonger/`, `simulcra/` | one directory for each game: source and one `README.md` |
+| `688/`, `powermonger/`, `shuttle/`, `simulcra/` | one directory for each game: source and one `README.md` |
 | `tools/` | the setup and build scripts that all games share |
 
 ## 688 Attack Sub
@@ -88,6 +89,48 @@ on machines with a 68020 or better and fast memory.
 The options of the original slave still work.
 
 Technical details: [`powermonger/README.md`](powermonger/README.md).
+
+## Shuttle
+
+Shuttle: The Space Flight Simulator fills its 3D polygons with the blitter. With the
+original slave, an accelerated Amiga therefore draws only a few frames each second.
+
+The enhanced slave does these things on a 68020 or better with fast memory:
+
+- The game draws the 3D screen into fast memory with the CPU, instead of using the
+  blitter.
+- The game keeps its data in fast memory, which makes it faster. With the original slave
+  the data is in slow chip memory, because a fault in the game made fast memory unsafe.
+  The enhanced slave avoids that fault.
+- The slave uses the higher detail models of the PC version for the Earth and for the
+  ground at the launch sites. The data is inside the slave, so you only copy the slave.
+- "High" in the Detail Complexity window now selects the highest detail level of the
+  game. On the Amiga this level was not available before: "High" selected only the
+  middle level.
+
+The enhanced slave also repairs three faults of the game on a fast CPU. With the original
+slave, the screen can stay black for a long time at the start, or for the whole game.
+
+Frame rates measured in the FS-UAE emulator, in the running demo of the game with the
+highest detail:
+
+| Machine | Original game code | Enhanced slave |
+|---|---|---|
+| Amiga 500 (68000) | 1.4 | 1.4 |
+| 68020 at 33 MHz with fast memory | 5.5 | 9.3 |
+| 68020 at 100 MHz with fast memory | 6.6 | 14.2 |
+
+The numbers are frames each second. The enhanced slave draws more detail in these
+numbers (with the detail of the original, it draws 10.6 and 15.4). The game itself draws 17.2 frames each second at
+most. The game adjusts its simulation to the frame time, so the game speed does not
+change.
+
+The picture shows the launch pad in the running demo, with the original slave and with
+the enhanced slave.
+
+![Comparison of the original slave and the enhanced slave](images/shuttle/pair.png)
+
+Technical details: [`shuttle/README.md`](shuttle/README.md).
 
 ## Simulcra
 
@@ -154,7 +197,9 @@ refuse the download tool. Then get the file with a browser, save it under that n
 
 688 Attack Sub needs more steps before `tools/build 688`: two Python packages and
 pictures from your own PC version of the game. [`688/README.md`](688/README.md) has the
-steps. `tools/build` with no name builds all games, and stops at 688 if those pictures are
+steps. Shuttle needs data files from your own PC version of the game before
+`tools/build shuttle`. [`shuttle/README.md`](shuttle/README.md) has the steps.
+`tools/build` with no name builds all games, and stops at a game if its PC files are
 missing.
 
 The repository contains no game data. Each game directory has a `README.md` that lists

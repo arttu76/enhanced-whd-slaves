@@ -1,0 +1,5 @@
+# Inputs that the builder supplies (see README.md, "What the builder must supply") and
+# the data that tools/pcdata.py takes from them.
+originals/
+pc/
+__pycache__/
