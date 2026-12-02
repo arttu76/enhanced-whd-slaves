@@ -1,4 +1,4 @@
-# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger, Shuttle and Simulcra
+# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger, Shuttle, Simulcra and Thunderstrike
 
 This repository has improved WHDLoad slaves for Amiga games. A slave is the small file
 that lets WHDLoad run a game from a hard disk. Each slave here is the original slave of
@@ -10,6 +10,7 @@ the game with extra features.
 | Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
 | Shuttle | `dist/Shuttle.slave` | [Shuttle slave 1.0](https://www.whdload.de/games/Shuttle.html) by Codetapper/Action and JOTD | a higher frame rate and more detailed 3D graphics on fast Amigas, and fixes for bugs that could leave the screen black for the whole game |
 | Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
+| Thunderstrike | `dist/Thunderstrike.slave` | [Thunderstrike slave 1.1](https://www.whdload.de/games/Thunderstrike.html) by Dark Angel and StingRay | a much higher frame rate on fast Amigas, with a fixed game speed |
 
 The authors of the original slaves did the hard work: they made these games run from a
 hard disk. The enhanced slaves only add to that work. Each slave keeps the full credits
@@ -33,7 +34,7 @@ You do not have to change anything else. No tooltypes are necessary.
 |---|---|
 | `dist/` | the built slaves, ready to copy |
 | `images/` | comparison screenshots, in one directory for each game |
-| `688/`, `powermonger/`, `shuttle/`, `simulcra/` | one directory for each game: source and one `README.md` |
+| `688/`, `powermonger/`, `shuttle/`, `simulcra/`, `thunderstrike/` | one directory for each game: source and one `README.md` |
 | `tools/` | the setup and build scripts that all games share |
 
 ## 688 Attack Sub
@@ -170,6 +171,35 @@ If the icon of the game has the tooltype `NoCache`, remove it.
 The options of the original slave still work.
 
 Technical details: [`simulcra/README.md`](simulcra/README.md).
+
+## Thunderstrike
+
+The original game does one step of the game world for each frame that it draws, and the
+original slave runs the game from chip memory. An accelerated Amiga therefore gets only
+a few more frames each second than an Amiga 500.
+
+The enhanced slave does these things on a 68020 or better with fast memory:
+
+- It runs the game program from fast memory.
+- The game draws the 3D view into fast memory with the CPU, instead of using the blitter.
+- It keeps the game at one speed. The game world changes 8.33 times each second on
+  every fast machine. That is the speed of the original slave on an accelerated Amiga.
+- It draws as many frames as the machine can. Between two changes of the game world it
+  puts the camera and all objects at the positions in between, so the movement is smooth.
+
+Frame rates measured in the FS-UAE emulator, in the opening scene of the first round:
+
+| Machine | Original slave | Enhanced slave |
+|---|---|---|
+| Amiga 500 (68000) | 5.5 | 5.5 |
+| 68020 at 33 MHz with fast memory | 8.5 | 25 |
+| 68020 at 100 MHz with fast memory | 8.3 | 33 to 37 |
+
+The numbers are frames each second. An Amiga 500 gets no higher frame rate.
+
+The option of the original slave still works.
+
+Technical details: [`thunderstrike/README.md`](thunderstrike/README.md).
 
 ## Build
 
