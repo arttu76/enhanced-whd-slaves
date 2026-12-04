@@ -58,14 +58,35 @@ of the camera, the blink of the messages. So the game plays as with the original
 on an accelerated Amiga, which is 1.5 times as fast as on an Amiga 500. A test with the
 pace of an Amiga 500 (9 fields for one step) felt too slow in play on a real Amiga.
 
-A machine that draws slower than this does one step for each frame, as the original
-game does. So an Amiga 500 runs as before.
+A fast machine keeps this speed also when a frame takes longer than a step. It then does
+steps without a drawn frame, 3 in a row at most, so the game speed stays the same and
+only the frame rate goes down.
+
+A 68000, or a machine without fast memory, does one step for each frame when it draws
+slower than the step rate, as the original game does. So an Amiga 500 runs as before.
+
+The step takes the same time on PAL and on NTSC.
+
+### The craft selection screen
+
+The craft selection screen moves and turns its objects by a fixed amount in each pass. An
+Amiga 500 does about 10 passes each second there. With the original slave a 68020 at
+33 MHz does about 19, and with the program in fast memory it would do about 50. The
+enhanced slave gives a pass 3 fields at least, which is 16.7 passes each second.
 
 ### Frames between the steps
 
 Between two steps the machine draws more frames. Each frame shows the camera and the
 objects at a position between the last two steps, so the movement is smooth. The frame
 rate is free: the machine draws as many frames as it can.
+
+The machine starts the next frame at once after a screen swap. It does not wait for the
+next field, as the game does. The display changes screens only between two fields. So a
+frame that takes 1.5 fields is on the display for one field or for two fields, by turns.
+Each frame shows the game world at the time of the field in which the display first
+shows that frame.
+
+A shot starts at the craft that fired it.
 
 ### The frame interrupt
 
@@ -99,8 +120,12 @@ The tested disk is an IPF image with the SHA-256
   speed and the frame interrupt repair are active there. An Amiga 500 is slower than the
   step rate, so it runs as before.
 - The slave asks WHDLoad for 200 KB of expansion memory. If WHDLoad has none, the game
-  runs from chip memory. If WHDLoad takes this memory from chip memory, the game works
-  but has no gain.
+  runs from chip memory. The same applies if the memory is not real fast memory: below
+  `$200000`, or from `$C00000` to `$DFFFFF` (slow memory, which is on the chip memory
+  bus).
+- A fast machine that is more than 4 steps late does not catch up. It continues from
+  the current time, so the game is slower there. This is also what happens after a
+  pause or another screen.
 - The game reads the mouse only in a step, 8.33 times each second.
 - A frame shows the world up to 6 fields (0.12 second) behind the newest step. A test
   version that continued the last movement in place of this had no delay, but on a real
@@ -116,10 +141,26 @@ The tested disk is an IPF image with the SHA-256
 - The headings of the game have 256 steps for a full turn. A slow turn of the camera
   still moves in these steps.
 - The craft selection screen and the menus draw directly to the screen, as in the
-  original. The rotating craft on the selection screen still turns faster on a fast CPU.
-- In the emulator the frame rate stops at 25 frames each second on a 68020 at 33 MHz.
-  The work for one frame is a little more than one field there, and the game shows a new
-  frame only at a field.
+  original. The craft selection screen runs at 16.7 passes each second on a fast
+  machine, against about 10 on an Amiga 500.
+- On NTSC the music and the sound of the game run from the frame interrupt 60 times each
+  second, as with the original slave. The slave corrects only the game speed.
+- A new enemy, pod or explosion shows at its first position for one step and moves from
+  the next step on.
+- The time from a mouse movement to the first frame that shows a result is 6.6 fields
+  on average and 10 fields at most (68020 at 33 MHz, in the emulator). That frame shows
+  only the start of the movement. The complete movement of that step shows 6 fields
+  later. With the original slave on an accelerated Amiga the complete movement shows
+  after 6 to 12 fields. That value is calculated from its pass time of 6 fields, not
+  measured.
+- On a 68020 at 33 MHz a frame takes about 1.5 fields. Frames then stay on the display
+  for one field and for two fields by turns. The test build `FIELDWAIT` shows each frame
+  for two fields (25 frames each second).
+- The copy of the draw buffer to chip memory takes about 12% of the frame time in the
+  emulator. A test build that does not copy lines of one color again (`ROWS`) was
+  correct, but not faster in the emulator.
+- The game has no recorded demo. The main menu stayed on the screen for 85 seconds
+  with no input.
 
 ## Build
 
@@ -152,6 +193,27 @@ Nothing. The slave contains no game data. To run the slave you need the installe
 | `-DENDTEST=40` | The end of the round starts after 40 steps, without a completed round |
 | `-DBLENDLOG=$3a000` | With `-DENDTEST`: for each frame of the end of the round the slave writes 8 bytes at this chip memory address: field, z of the player, roll of the player craft, the counter `$3E00`. The long word at `$f4` has the number of frames, 1024 at most |
 | `-DJUMP=$400` | The largest move in one step that the slave still interpolates. The default is `$1000` |
+| `-DTAPE` | Input from the step number, the same in each run: steering, height, thrust and fire |
+| `-DFREEZE=600` | The game stops before step 601 with the interrupts off, and the long word at `$f0` is "FROZ". A debugger can then read the state after 600 steps |
+| `-DNOBLEND` | Each frame shows the state of the last step. The code has the same length as the release |
+| `-DALLSTEP` | A step in each pass, as in the original game |
+| `-DSKIPTEST` | A drawn frame only for each 4th step. Use it with `-DALLSTEP` |
+| `-DDIETEST=300` | The player dies after 300 steps |
+| `-DFIELDWAIT` | The main loop waits for the next field after each screen swap, as the game does |
+| `-DNOSTEPWAIT` | No wait for the last screen swap before a step |
+| `-DNOFLIPWAIT` | No wait for the last screen swap at all. A control for `FLIPTEST` |
+| `-DFLIPTEST` | With `-DFRAMECOUNT`: in each field the frame interrupt makes a sum of each 8th line of the 3D window of the visible screen, after the copper lists changed, and again one field later. `$e0` has the number of fields compared and `$e4` the number with a different sum |
+| `-DPACELOG` | With `-DFRAMECOUNT`: was each frame shown in the field for which it was drawn? `$e0` yes, `$e4` shown later, `$e8` shown sooner |
+| `-DPIXTEST` | With `-DFRAMECOUNT -DNOBLEND`: is the 3D window of each frame without a step equal to that of the frame of the step? `$e0` frames compared, `$e4` different. The two windows of the first difference are at `$28000` and `$30000` |
+| `-DIDTEST=300` | With `-DFRAMECOUNT`: a log at `$3A000` of each new object, and of each object that is not new and moved more than 300 units in a step or whose timer went up. 12 bytes for each entry, the number is at `$f4` |
+| `-DLATLOG` | With `-DFRAMECOUNT`: the time from a change of the mouse x to the field that shows the first frame of the step that read it. `$e0` number, `$e4` sum, `$e8` longest, in units of 1/6 field |
+| `-DCLIPTEST=1` | With `-DFRAMECOUNT`: the longest edge of the polygons that go to the clip routine `$9A1C`. `$e0` polygons, `$e4` polygons with an edge of more than 32767, `$d8` longest x difference, `$dc` longest y difference. With the value 2 each frame has a random position and heading of the camera |
+| `-DILLFILL` | The code and the variables of the chip memory copy of the program are filled with ILLEGAL (`$400` to `$13000`, without the copper lists) |
+| `-DNOCOPY` | The draw buffer is not copied to the screen. The window stays empty. Use it to measure the time of the copy |
+| `-DROWS` | The copy of the draw buffer does not copy a line of a bitplane that has only 0 bits or only 1 bits when the screen has the same |
+| `-DROWTEST` | With `-DROWS -DFRAMECOUNT`: `$e0` lines not copied, `$e4` lines where the screen was different |
+| `-DDIFFSTEP` | With `-DDIFFTEST`: record the passes with a step in place of the passes without a step |
+| `-DSLOWDRAW=8` | Each frame takes 8 fields more. With `-DFRAMECOUNT` the long word at `$ec` has the time that the catch-up dropped, in units of 1/6 field |
 
 ## Test
 
@@ -167,6 +229,24 @@ emulator. The tests in the table were made in the FS-UAE emulator with the A500 
 | The round text in the 3D window, 6 screenshots in consecutive fields | 68020 at 33 MHz | complete in each one. Without the text patches it was in 1 of 6 |
 | The name of a pod in the 3D window (test build `PODTEST`), 8 screenshots in consecutive fields | 68020 at 33 MHz | complete in each one |
 | The end of a round (test builds `ENDTEST` and `BLENDLOG`), 1000 frames | 68020 at 33 MHz | the player position and the roll of the craft change in each frame. With `-DJUMP=$400` they changed only once for each step, from the moment the craft flew at full speed |
+| Game state after 600 and after 2500 steps with the input of `TAPE` (test build `FREEZE`): the release logic, `NOBLEND` and `ALLSTEP` compared, program `$400` to `$26C00` and work memory `$42000` to `$68000` | 68020 at 33 MHz | equal, except the work data of the drawing part, the screen pointers, the interrupt counters and the state of the sound channels. Two runs of one build differ only in the interrupt counters. Before the view lists were made again before each step (see `LoopTop`), the statistics at `$B5D0` and `$B5D4` were different |
+| The same after 600 steps: `ALLSTEP` with and without `SKIPTEST` | 68020 at 33 MHz | equal, with the same exceptions |
+| Slow frames (test build `SLOWDRAW` with 4, 8 and 14 fields) | 68020 at 33 MHz | 8.4, 5.0 and 3.1 frames each second, and 8.1 to 8.7 steps each second in each case. No time dropped in a round |
+| NTSC | 68020 at 33 MHz | 30 frames and 8.3 steps each second |
+| Craft selection screen, passes each second | A500, 68020 at 33 MHz | A500 8.6 to 11.8 with both slaves. 68020: version 1.1 has 17 to 22, the enhanced slave 16 to 17 |
+| 68020 with 1 MB slow memory and no fast memory | 68020 at 33 MHz | the program stays in chip memory, 8.3 frames and steps each second |
+| Random joystick, mouse and fire input, 60 rounds of input, after the catch-up change | 68020 at 33 MHz | no fault |
+| The same state comparison with a player death (`DIETEST=300`, state after 310 steps) and with the end of a round (`ENDTEST=300`, state after 360 steps), after the changes of version 04.12.2026 | 68020 at 33 MHz | equal, with the same exceptions |
+| Pixel comparison (test build `PIXTEST`): 693 frames with no input, 1172 frames with the input of `TAPE` | 68020 at 33 MHz | each frame without a step is equal to the frame of its step. Before the pass counter was set back for these frames (see `PreRender`), one dot of the scanner had a different color in each of them |
+| Writes to the visible screen (test build `FLIPTEST`), 4000 fields in a round | 68020 at 100 MHz | 1 field with a different 3D window, at the start of the round. The control build `NOFLIPWAIT` had 529. The build `NOSTEPWAIT` had 1 |
+| Frame shown in the field for which it was drawn (test build `PACELOG`) | 68020 at 33 MHz and at 100 MHz, PAL. 68020 at 33 MHz, NTSC | 992 of 997, 1144 of 1176, 617 of 619 |
+| New objects (test build `IDTEST=300`), 60 rounds of random input | 68020 at 33 MHz | 110 new objects recorded, 85 of them shots with a parent. No object that was not recorded as new moved more than 300 units in a step |
+| Longest polygon edge at the clip routine `$9A1C` (test build `CLIPTEST`), 184000 polygons in play and 8000 with random camera positions | 68020 at 33 MHz | 2145 in x and 236 in y. The routine works to 32767, so its 16-bit arithmetic cannot overflow |
+| Chip memory copy of the program filled with ILLEGAL (test build `ILLFILL`): menus, a round, random input | 68020 at 33 MHz | no fault, the main menu is equal to that of the release |
+| Instructions of the program after 2500 steps, compared with the program on the disk | 68020 at 33 MHz | all executed instructions are equal, except at the patches of the slave. The game has no self-modifying code in the main loop |
+| 68030, 68040 and 68060 with 8 MB fast memory: a round, then 20 rounds of random input | emulator default speed | no fault. 13.9, 33.3 and 33.3 frames each second, 8.3 steps each second |
+| Row copy (test builds `ROWS` and `ROWTEST`), 40 rounds of random input with map and pause | 68020 at 33 MHz | 657504 lines not copied, 0 of them different on the screen. 33.1 to 33.3 frames each second with and without `ROWS` |
+| Main menu with no input for 85 seconds | 68020 at 33 MHz | the menu stays. The game has no demo |
 | Test build `DIFFTEST`, 300 fields in the opening scene | 68020 at 33 MHz | changed: scratch tables, values of the interrupt, and the counters `$A450`, `$AB9C`, `$AB9E` |
 | Chip memory copy and fast memory copy of the sound samples compared after play | 68020 at 33 MHz | equal |
 | Sprite and bitplane pointers in the copper lists | 68020 at 33 MHz | all in chip memory |
@@ -176,9 +256,13 @@ the controls and the game speed. The step of 6 fields is the result of that test
 name of a pod that the game made itself and the end of a completed round were correct
 there. No measurements were made there.
 
-Not tested: a 68030 or better in the emulator, an ECS or AGA chipset, a complete game
-through all arenas, the sound by ear in the emulator (it ran without sound output), and
-WHDLoad without expansion memory.
+A person played the version of 04.12.2026 (frame pacing from the screen swap, new
+objects) on an Amiga 600 with a Furia accelerator. The movement looked smooth. No
+measurements were made there.
+
+Not tested: a real 68030 or better (the emulator does not show cache faults), an ECS or
+AGA chipset, a complete game through all arenas, the sound by ear in the emulator (it
+ran without sound output), and WHDLoad without expansion memory.
 
 ## Game internals
 
@@ -305,7 +389,7 @@ As in version 1.1: CRC16 of the loaded program.
 
 ### Program in fast memory (`Patch`)
 
-On a 68020 or better with expansion memory, the slave copies the program from `$400` to
+On a 68020 or better with expansion memory that is real fast memory, the slave copies the program from `$400` to
 the start of the expansion memory. Then it relocates the copy with the table of the
 program. A long word below `$800000` is an address and gets the address of the copy. A
 higher value is a copper instruction and gets the chip memory address. The slave then
@@ -330,14 +414,43 @@ The patch at `$A27A` reads INTREQR. If neither the copper request nor the softwa
 request is set, it restores the registers and returns from the interrupt. If the copper
 request is set, it counts a field for the slave.
 
+The slave counts time in units. `FieldRate` measures the highest line of the beam in a
+field before the game starts. A PAL field (312 lines) is 6 units and an NTSC field (262
+lines) is 5 units. A step is 36 units on both.
+
 ### Fixed game speed (`LoopTop`, `CountStep`, `Every16`)
 
 `LoopTop` is at the top of the main loop. It does a step when 6 fields have passed since
 the last step. Then the pass continues as in the original. If no step is due, it clears
 the window and continues at `$1ED4`, the part that draws.
 
-If the last pass took 6 fields or more, the machine is slower than the step rate. Then
-each pass does a step and the frame shows the new state, as in the original.
+With the draw buffer, the time that `LoopTop` compares is not the current time. It is
+the time at which the display will show the frame of this pass (`ShowTime`, see below).
+So the step is done in the pass whose frame is the first one on the display after the
+step is due.
+
+Without catch-up (a 68000, or no fast memory): if the last pass took 6 fields or more,
+the machine is slower than the step rate. Then each pass does a step and the frame shows
+the new state, as in the original.
+
+With catch-up: each step is due 6 fields after the step before, also when the machine is
+late. After the step, `PreRender` looks at the time. If the next step is due already,
+the pass draws no frame: `PolyGate` (patch at `$1EE0`) goes past the polygons to the
+instruments at `$1EFE`, and `PostRender` does no screen swap. The view lists and the
+instruments still run, because the game logic reads their results. At most 3 passes in a
+row draw no frame. A machine that is 4 steps late or more continues from the current
+time.
+
+Before each step `LoopTop` calls the view routines `$9286` and `$92B6` and the count of
+the visible enemies `$AE90` again, if the last frame showed a state between two steps.
+The step reads the number of enemies in view (`$AFE2`) for the danger gauge and for the
+statistics of the round. Without this call that number came from a camera between two
+steps.
+
+### Craft selection screen (`SwapPace`)
+
+The patch at `$2790` replaces the routine that swaps the screens and waits for a field.
+It then waits until 3 fields have passed since its last call.
 
 `CountStep` counts `$3DFA` only in a pass with a step. `Every16` lets the two calls for
 each 16th pass run only in a pass with a step.
@@ -348,7 +461,7 @@ After a step `PreRender` stores the camera values and the position, the three an
 the kind of each object (`Snap`). The state of the step before stays in a second buffer.
 
 For each frame `Blend` writes values between the two states to the game, in proportion
-to the fields since the last step. Positions wrap at 16 bits and angles at 8 bits. An
+to the time from the last step to the field that shows the frame. Positions wrap at 16 bits and angles at 8 bits. An
 object whose kind changed, or that moved more than 4 map cells (`JUMP`, 4096 units), is
 not interpolated. The same applies to an angle that changed by more than 48 units.
 
@@ -361,6 +474,38 @@ state back after the frame.
 
 After a pause of 12 fields or more the old state is set to the new state.
 
+### Frame pacing (`PostRender`, `WaitFlip`, `TNow`, `ShowTime`)
+
+The game swaps the screens in the copper lists, and the frame interrupt at line 249
+copies the lists to chip memory. So a swap shows from the next field on. The game then
+waits for that interrupt before it draws on the other screen (`$273A`).
+
+With the draw buffer `PostRender` calls only the swap (`$2746`) and stores the time.
+The next pass draws in the buffer, so it can start at once. `WaitFlip` waits until the
+frame interrupt has taken the last swap. The slave calls it before each write to the
+hidden screen: in the copy of the buffer (`BufCopy`), in `Flush`, and before a step of
+the game world, because a step can open the map or another screen.
+
+`TNow` gives the time in display lines: the frame interrupt adds the lines of a field
+to a counter, and the beam position gives the lines since the interrupt. The slave
+measures the time from the start of the drawing to the swap, and keeps the mean of the
+last value and the value before (`_dur`). `ShowTime` adds this time to the current
+position in the field. The result is the field interrupt after which the display shows
+the frame. `Blend` uses that time, limited to the range of one step.
+
+### New objects (`BornShot`, `BornFire`, `BornNew`, `BornBang`, `Births`)
+
+The game makes a new object in a free slot at five places: the shot of the player
+(`$531C`), the shot of another object (`$584E`, `$58F0`), a new enemy or pod (`$6F46`)
+and the explosions when the player dies (`$4B96`). A patch at each place records the
+slot, and for a shot the slot of the object that fired it.
+
+After the step `Births` sets the old state of each new object. A shot gets the old
+position of the object that fired it, so in the frames it leaves the craft where the
+frame shows the craft. Other new objects get their new position as the old one. Without
+this an object could move from the last position of another object of the same kind
+that had the slot before.
+
 ### Counters of the drawing part (`HudGet`, `HudPut`, `Sfx`)
 
 Before the frame of a step, the slave stores the counters of the drawing part (see Game
@@ -368,6 +513,11 @@ internals). A frame without a step gets these stored values, so it draws the sam
 messages and gauges as the frame of the step. After it the real values come back. The
 patch at `$12924` stops the sound effects of a frame without a step. Without this the
 messages blinked several times too fast.
+
+The drawing part also reads the pass counter `$3DFA`: the scanner blinks the dot of the
+player with its lowest bit (`$AEE2`, `$AF4A`, `$B052`). The step frame draws before the
+count. So `PreRender` takes 1 from the counter for a frame without a step, and
+`PostRender` adds it again.
 
 ### Names of the pods (`PreRender`)
 
@@ -424,9 +574,10 @@ game give the numbers.
 | A500 68000, 1 MB slow memory | 1.1 | 5.5 | 5.5 |
 | A500 68000, 1 MB slow memory | 2.0 | 5.5 | 5.5 |
 | 68020 at 33 MHz, 8 MB fast memory | 1.1 | 8.3 to 8.8 | 8.3 to 8.8 |
-| 68020 at 33 MHz, 8 MB fast memory | 2.0 | 25 | 8.33 (measured 7.9 to 8.9 in windows of 5 seconds) |
+| 68020 at 33 MHz, 8 MB fast memory | 2.0 | 33 | 8.33 (measured 7.8 to 8.9 in windows of 5 seconds) |
 | 68020 at 100 MHz, 8 MB fast memory | 1.1 | 8.3 | 8.3 |
-| 68020 at 100 MHz, 8 MB fast memory | 2.0 | 33 to 37 (measured with steps of 8 fields) | 8.33 |
+| 68020 at 100 MHz, 8 MB fast memory | 2.0 | 47 to 50 | 8.33 (measured 8.2 to 8.8) |
+| 68020 at 33 MHz, 8 MB fast memory, NTSC | 2.0 | 30 | 8.33 |
 
 Steps of development on the 68020 at 33 MHz:
 
@@ -437,6 +588,9 @@ Steps of development on the 68020 at 33 MHz:
 | and plain polygons with the CPU | 16.7 |
 | and draw buffer in fast memory | 22 to 25 |
 | and stack in fast memory | 25 |
+| and the next frame starts at the screen swap | 33 |
+| the same without the wait before a step (`NOSTEPWAIT`) | 34.7 |
+| the same without the copy of the buffer (`NOCOPY`, no picture) | 37.5 |
 
 With the program in fast memory but without the fixed game speed, a round ended after a
 few seconds with no input, because the game ran several times too fast.

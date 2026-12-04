@@ -9,11 +9,17 @@
 ; - button wait code simplified, resload_Delay is used now
 ; - WHDLoad v17+ features used (config), so v17+ is now required
 ;
-; Enhanced slave version 2.0, 02.12.2026
+; Enhanced slave version 2.0, 04.12.2026
 ; - the game program and its stack are in fast memory (ExpMem) on a 68020 or better
 ; - the main loop draws the 3D window in a buffer in fast memory, with the CPU only
 ; - fixed game speed: a step of the game world each 6 fields (8.33 each second)
 ; - frames between the steps show positions between the last two steps
+; - a fast machine that is late does steps without a drawn frame
+; - the step takes the same time on PAL and NTSC
+; - the craft selection screen has a lowest time for a pass
+; - the next frame starts at once after a screen swap, and each frame is drawn for
+;   the field in which the display shows it
+; - a new object does not move from the place of the object that had its slot
 ; - the text in the 3D window goes to the draw buffer
 ; - the frame interrupt handler ignores an interrupt without a request
 
@@ -86,6 +92,14 @@ Patch
 	move.l	#-2,(a0)
 	move.l	a0,$dff080
 
+	bsr.w	FieldRate
+	IFD	FRAMECOUNT
+	lea	$d0.w,a0		; test build: the counters start at 0
+	moveq	#12-1,d0
+.clr	clr.l	(a0)+
+	dbf	d0,.clr
+	ENDC
+
 ; load game
 	move.l	#$2C00,d0
 	move.l	#GAMELEN,d1
@@ -111,7 +125,15 @@ Patch
 	beq.b	.nofast			; a 68000 has no gain from this
 	move.l	_expmem(pc),d0
 	beq.b	.nofast
-	move.l	d0,a1
+	; Only real fast memory has a gain. Chip memory ends at $200000 at most, and
+	; the memory from $c00000 to $dfffff is on the chip memory bus.
+	cmp.l	#$200000,d0
+	blo.b	.nofast
+	cmp.l	#$c00000,d0
+	blo.b	.isfast
+	cmp.l	#$e00000,d0
+	blo.b	.nofast
+.isfast	move.l	d0,a1
 	lea	GAME.w,a0
 	move.w	#GAMELEN/4-1,d1
 .copy	move.l	(a0)+,(a1)+
@@ -120,11 +142,26 @@ Patch
 	sub.l	#GAME,d0
 	lea	_delta(pc),a0
 	move.l	d0,(a0)
+	IFD	ILLFILL
+	; Test build: fill the code and the variables of the chip memory copy with
+	; ILLEGAL. Only the copper lists and the sound data stay. Code that still
+	; uses the copy then fails at once.
+	lea	GAME.w,a0
+	moveq	#(TEXT+COPLO)/2-1,d1
+.ill1	move.w	#$4afc,(a0)+
+	dbf	d1,.ill1
+	lea	(GAME+TEXT+COPHI).w,a0
+	move.w	#($13000-GAME-TEXT-COPHI)/2-1,d1
+.ill2	move.w	#$4afc,(a0)+
+	dbf	d1,.ill2
+	ENDC
 	IFND	NOBUF
 	move.l	_expmem(pc),d0
 	add.l	#PROGSIZE,d0
 	lea	_buf(pc),a0
 	move.l	d0,(a0)
+	lea	_catch(pc),a0
+	st	(a0)
 	ENDC
 	IFND	NOSTACK
 	; the game sets its stack with "lea $41000,sp": give it the end of ExpMem
@@ -261,10 +298,20 @@ PLGAME	PL_START
 	IFND	NOSTEP
 	PL_PSS	$1d66-GAME-TEXT,LoopTop,4
 	PL_PSS	$1ed4-GAME-TEXT,PreRender,2
+	PL_PSS	$1ee0-GAME-TEXT,PolyGate,2
 	PL_PS	$1f8a-GAME-TEXT,PostRender
 	PL_PS	$1fac-GAME-TEXT,CountStep
 	PL_PS	$1f68-GAME-TEXT,Every16
 	PL_PS	$12924-GAME-TEXT,Sfx
+	PL_P	$2790-GAME-TEXT,SwapPace
+	IFD	CLIPTEST
+	PL_PS	$9a1c-GAME-TEXT,ClipChk
+	ENDC
+	PL_PS	$4b96-GAME-TEXT,BornBang
+	PL_PS	$531c-GAME-TEXT,BornShot
+	PL_PS	$584e-GAME-TEXT,BornFire
+	PL_PS	$58f0-GAME-TEXT,BornFire
+	PL_P	$6f46-GAME-TEXT,BornNew
 	ENDC
 	PL_END
 
@@ -344,10 +391,41 @@ CopSync	move.w	$dff01e,d0
 	rte
 .real	btst	#0,d0
 	beq.b	.nf
+	IFD	FLIPTEST
+	bsr.w	ShownChk
+	ENDC
 	lea	_fields(pc),a0
-	addq.l	#1,(a0)
+	move.l	$dff004,d0		; the line of this interrupt
+	lsr.l	#8,d0
+	and.w	#$1ff,d0
+	move.w	d0,_irqline-_fields(a0)
+	moveq	#0,d0
+	move.w	_lines(pc),d0
+	add.l	d0,_tl-_fields(a0)
+	move.l	_inc(pc),d0
+	add.l	d0,(a0)
 	IFD	FRAMECOUNT
+	lea	_rawfields(pc),a0
+	addq.l	#1,(a0)
 	move.l	(a0),$fc.w
+	ENDC
+	IFD	LATLOG
+	; Test build: the time from a change of the mouse x to the field that shows
+	; the first frame of the step that read it. $e0 = number of changes
+	; measured, $e4 = sum of the times, $e8 = longest time, in units of 1/6
+	; PAL field. The interrupt sees a change one field after it happened.
+	lea	(V_MOUSEX).l,a0
+	add.l	_delta(pc),a0
+	move.w	(a0),d0
+	lea	_lastmx(pc),a0
+	cmp.w	(a0),d0
+	beq.b	.nomx
+	move.w	d0,(a0)
+	tst.b	_latst-_lastmx(a0)
+	bne.b	.nomx
+	move.l	_fields(pc),_latat-_lastmx(a0)
+	move.b	#1,_latst-_lastmx(a0)
+.nomx
 	ENDC
 .nf
 CopCopy	move.l	_delta(pc),d0
@@ -357,7 +435,11 @@ CopCopy	move.l	_delta(pc),d0
 	move.w	#(COPHI-COPLO)/4-1,d0
 .cp	move.l	(a0)+,(a1)+
 	dbf	d0,.cp
-.no	lea	$dff000,a0
+.no
+	IFD	FLIPTEST
+	bsr.w	ShownNew
+	ENDC
+	lea	$dff000,a0
 	rts
 
 ;---------------------------------------------------------------------------
@@ -373,8 +455,15 @@ CopCopy	move.l	_delta(pc),d0
 ; in the opening scene of a round (STEP = 9), which feels slow next to that.
 
 	IFND	STEP
-STEP	= 6			; fields for one step of the game world
+STEP	= 6			; PAL fields for one step of the game world
 	ENDC
+; The slave counts time in units: a PAL field is 6 units and an NTSC field is 5
+; units. So a step takes the same time on both.
+PALINC	= 6
+NTSCINC	= 5
+TICK	= STEP*PALINC		; units for one step
+DEBT	= 4*TICK		; later than this: do not catch up, continue from now
+MAXSKIP	= 3			; steps in a row without a drawn frame
 MAXOBJ	= 32
 	IFND	JUMP
 JUMP	= $1000			; a larger move in one step is not interpolated
@@ -387,11 +476,22 @@ G_CLEAR	= $25d4			; clear the draw screen
 G_CELLS	= $5268			; d4/d5 = position of the player: set the map cell variables
 G_VIEW1	= $9286
 G_VIEW2	= $92b6
+G_FLIP	= $2746			; swap the screens
+G_WAIT	= $273a			; wait for the next field
+G_GROUND1 = $8066		; polygons of the ground, two calls
+G_GROUND2 = $8150
+G_HUD	= $1efe			; the instruments, after the polygons are drawn
+G_VISIBLE = $ae90		; count the enemies in the list of visible objects
 G_SWAP	= $2778			; show the drawn screen, wait for the next field
 G_RENDER = $1ed4		; main loop: start of the part that draws
 V_SFXOFF = $3e18		; not 0: no sound effects
 V_FLAG	= $3e16
 V_COUNT	= $3dfa			; counter of the main loop
+V_MOUSEX = $a434		; mouse position, x and y
+V_MOUSEY = $a436
+V_THRUST = $a42a		; left mouse button is down
+V_FIRE	= $a42d			; right mouse button was pressed
+V_ENERGY = $611c		; energy of the player, 31 at the start. Negative: the player dies
 V_END	= $3e00			; not 0: the round is complete, counts the steps since then
 V_LABELS = $a5e2		; end of the list of pods that get a name in the view
 V_HEAD	= $5374			; camera heading, an angle in the low byte
@@ -416,31 +516,139 @@ LoopTop	movem.l	d0-d1/a0-a1,-(sp)
 	ENDC
 	lea	_fields(pc),a1
 	move.l	(a1),d0
+	; A pause since the last swap: another part of the game can have drawn on
+	; the screens.
+	move.l	d0,d1
+	sub.l	_flipat-_fields(a1),d1
+	cmp.l	#4*PALINC,d1
+	bls.b	.own
+	bsr.w	RowsOff
+.own
 	move.l	d0,d1
 	sub.l	_lasttop-_fields(a1),d1		; duration of the last frame
 	move.l	d0,_lasttop-_fields(a1)
-	cmp.l	#STEP,d1
+	cmp.l	#TICK,d1
 	shs	_slow-_fields(a1)		; the machine draws slower than the step rate
-	move.l	d0,d1
+	tst.b	_catch-_fields(a1)
+	beq.b	.act
+	; With the draw buffer the time that counts is the time at which the display
+	; shows the frame of this pass. If the next step is due by then, do it now.
+	bsr.w	TNow
+	move.l	d0,_ttop-_fields(a1)
+	moveq	#0,d0
+	move.w	_dur(pc),d0
+	add.w	_pre(pc),d0
+	bsr.w	ShowTime
+.act	move.l	d0,d1
 	sub.l	_laststep-_fields(a1),d1
-	cmp.l	#STEP,d1
-	blo.b	.nostep
-	cmp.l	#2*STEP,d1
+	IFD	ALLSTEP
+	st	_slow-_fields(a1)		; test build: a step in each pass
+	bra.w	.plain
+	ELSE
+	cmp.l	#TICK,d1
+	blt.w	.nostep
+	ENDC
+	move.b	_catch-_fields(a1),d0
+	beq.b	.plain
+	; With catch-up: each step is due TICK after the one before. A machine that
+	; is late does steps without drawn frames (PreRender). After a long pause the
+	; time that is left over is dropped.
+	sf	_slow-_fields(a1)
+	cmp.l	#DEBT,d1
+	sge	_fresh-_fields(a1)
+	blt.b	.add
+	IFD	FRAMECOUNT
+	sub.l	#TICK,d1
+	add.l	d1,_dropped-_fields(a1)
+	move.l	_dropped-_fields(a1),$ec.w
+	ENDC
+	bra.b	.rebase
+	; Without catch-up (68000, or no fast memory): a machine that is slower than
+	; the step rate does one step for each pass, as the original game does.
+.plain	cmp.l	#2*TICK,d1
 	shs	_fresh-_fields(a1)		; the first step after a pause
 	tst.b	_slow-_fields(a1)
-	bne.b	.now
-	cmp.l	#2*STEP,d1
-	bhs.b	.now
-	move.l	_laststep-_fields(a1),d0
-	add.l	#STEP,d0
+	bne.b	.rebase
+	cmp.l	#2*TICK,d1
+	bhs.b	.rebase
+.add	move.l	_laststep-_fields(a1),d0
+	add.l	#TICK,d0
+	bra.b	.now
+.rebase	move.l	(a1),d0
 .now	move.l	d0,_laststep-_fields(a1)
 	st	_stepped-_fields(a1)
+	IFD	LATLOG
+	cmp.b	#1,_latst-_fields(a1)
+	bne.b	.nolat
+	move.b	#2,_latst-_fields(a1)
+.nolat
+	ENDC
+	IFND	NOSTEPWAIT
+	bsr.w	WaitFlip		; the step can write to the hidden screen
+	ENDC
 	; the last step becomes the old state
 	lea	_cur(pc),a0
 	lea	_old(pc),a1
 	move.w	#(SNAPLEN/2)-1,d0
 .cp	move.w	(a0)+,(a1)+
 	dbf	d0,.cp
+	; The step reads values that the drawing part left: the view position of
+	; each object and the number of enemies in view. The last frame made them
+	; from a state between two steps. Make them again from the state of the
+	; last step, as the original game has them here.
+	lea	_blended(pc),a0
+	tst.b	(a0)
+	beq.b	.trueview
+	sf	(a0)
+	movem.l	d2-d7/a2-a6,-(sp)
+	GADR	G_VIEW1,a0
+	jsr	(a0)
+	GADR	G_VIEW2,a0
+	jsr	(a0)
+	GADR	G_VISIBLE,a0
+	jsr	(a0)
+	movem.l	(sp)+,d2-d7/a2-a6
+.trueview
+	IFD	TAPE
+	; Test build: input from the step number, the same in each run: steering,
+	; height, thrust and fire.
+	GADR	V_COUNT,a0
+	move.w	(a0),d0
+	moveq	#63,d1
+	and.w	d0,d1
+	cmp.w	#32,d1
+	blo.b	.t1
+	eor.w	#63,d1
+.t1	sub.w	#16,d1
+	muls.w	#5,d1
+	add.w	#128,d1
+	GADR	V_MOUSEX,a0
+	move.w	d1,(a0)
+	moveq	#31,d1
+	and.w	d0,d1
+	cmp.w	#16,d1
+	blo.b	.t2
+	eor.w	#31,d1
+.t2	lsl.w	#2,d1
+	add.w	#40,d1
+	move.w	d1,V_MOUSEY-V_MOUSEX(a0)
+	btst	#5,d0
+	sne	V_THRUST-V_MOUSEX(a0)
+	moveq	#3,d1
+	and.w	d0,d1
+	seq	V_FIRE-V_MOUSEX(a0)
+	ENDC
+	IFD	FREEZE
+	; Test build: stop before step FREEZE+1, with the interrupts off, so that a
+	; debugger can read the state after FREEZE steps.
+	GADR	V_COUNT,a0
+	cmp.w	#FREEZE,(a0)
+	bne.b	.nofrz
+	move.w	#$7fff,$dff09a
+	move.l	#$46524f5a,$f0.w		; "FROZ"
+.frz	bra.b	.frz
+.nofrz
+	ENDC
 	IFD	PODTEST
 	; Test build: make object 2 a pod in front of the player.
 	GADR	$e99a+2*64,a0
@@ -450,6 +658,15 @@ LoopTop	movem.l	d0-d1/a0-a1,-(sp)
 	move.w	2(a1),d0
 	add.w	#$300,d0
 	move.w	d0,4(a0)
+	ENDC
+	IFD	DIETEST
+	; Test build: the player dies after DIETEST steps.
+	GADR	V_COUNT,a0
+	cmp.w	#DIETEST,(a0)
+	bne.b	.nodie
+	GADR	V_ENERGY,a0
+	move.w	#-1,(a0)
+.nodie
 	ENDC
 	IFD	ENDTEST
 	; Test build: start the end of the round after ENDTEST steps.
@@ -468,7 +685,9 @@ LoopTop	movem.l	d0-d1/a0-a1,-(sp)
 
 .nostep	sf	_stepped-_fields(a1)
 	IFD	DIFFTEST
+	IFND	DIFFSTEP
 	bsr.w	DiffSave
+	ENDC
 	ENDC
 	movem.l	(sp)+,d0-d1/a0-a1
 	GADR	G_RENDER,a0
@@ -491,13 +710,41 @@ PreRender
 	move.l	(a0),(a1)
 	lea	_cur(pc),a1
 	bsr.w	Snap
+	IFD	IDTEST
+	bsr.w	IdLog
+	ENDC
+	bsr.w	Births
 	move.b	_fresh(pc),d0
-	beq.b	.old
+	beq.b	.dec
 	lea	_cur(pc),a0			; no old state: no movement
 	lea	_old(pc),a1
 	move.w	#(SNAPLEN/2)-1,d0
 .cp	move.w	(a0)+,(a1)+
 	dbf	d0,.cp
+	; Catch-up: when the next step is due already, this pass draws no frame.
+	; It still does all parts of the pass that are not drawing.
+.dec	lea	_skip(pc),a0
+	sf	(a0)
+	IFD	SKIPTEST
+	GADR	V_COUNT,a1
+	moveq	#3,d0
+	and.w	(a1),d0
+	beq.b	.draw			; test build: a frame for each 4th step only
+	bra.b	.noframe
+	ENDC
+	move.b	_catch(pc),d0
+	beq.b	.draw
+	move.l	_fields(pc),d0
+	sub.l	_laststep(pc),d0
+	cmp.l	#TICK,d0
+	blt.b	.draw
+	cmp.b	#MAXSKIP,_skipped-_skip(a0)
+	bhs.b	.draw
+.noframe
+	st	(a0)
+	addq.b	#1,_skipped-_skip(a0)
+	bra.w	.go			; the view lists from the state of the step
+.draw	clr.b	_skipped-_skip(a0)
 	bra.b	.old
 	; A frame without a step draws the same as the frame of the step: give the
 	; drawing part its counters from before that frame, and no sound effects.
@@ -512,15 +759,53 @@ PreRender
 	GADR	V_LABELS,a0
 	move.l	d0,(a0)
 .nolab
+	; The drawing part reads the counter of the passes: the scanner blinks with
+	; it. Give it the value that the frame of the step had.
+	GADR	V_COUNT,a0
+	subq.w	#1,(a0)
 	lea	_quiet(pc),a0
 	st	(a0)
-.old	move.b	_slow(pc),d0
+	sf	_skip-_quiet(a0)
+.old	move.l	_fields(pc),d7
+	move.b	_catch(pc),d0
+	beq.b	.t
+	; The frame shows the state of the time at which the display shows it:
+	; the first field after the swap. _dur is the time from here to the swap
+	; in the last frames.
+	bsr.w	TNow
+	lea	_t0(pc),a0
+	move.l	d0,(a0)
+	move.b	_stepped(pc),d1
+	bne.b	.t0
+	sub.l	_ttop(pc),d0			; the time from the top of the pass to here
+	cmp.l	#1000,d0
+	bhi.b	.t0
+	move.w	d0,_pre-_t0(a0)
+.t0	moveq	#0,d0
+	move.w	_dur(pc),d0
+	bsr.w	ShowTime
+	move.l	d0,d7
+	IFD	PACELOG
+	move.l	d0,_pred-_t0(a0)
+	ENDC
+.t	move.b	_slow(pc),d0
 	bne.b	.go				; slow machine: draw the new state
-	move.l	_fields(pc),d7
 	sub.l	_laststep(pc),d7
-	cmp.l	#STEP,d7
-	bhs.b	.go
+	bpl.b	.t1
+	moveq	#0,d7
+.t1	cmp.l	#TICK,d7
+	bge.b	.go
+	IFND	NOBLEND
 	bsr.w	Blend
+	lea	_blended(pc),a0
+	st	(a0)
+	ELSE
+	nop				; test build: the same length
+	nop
+	nop
+	nop
+	nop
+	ENDC
 .go
 	IFD	BLENDLOG
 	; Test build: record what each frame draws, 8 bytes for each frame at
@@ -548,6 +833,23 @@ PreRender
 	move.w	(a0),(a1)+
 .nolog
 	ENDC
+	IFD	DIFFSTEP
+	; Test build, with DIFFTEST: record what the drawing part changes in a pass
+	; with a step.
+	move.b	_stepped(pc),d0
+	beq.b	.nods
+	bsr.w	DiffSave
+.nods
+	ENDC
+	IFD	CLIPTEST
+	; Test build: each frame has a random position and heading of the camera.
+	IFNE	CLIPTEST-1
+	move.b	_skip(pc),d0
+	bne.b	.nopose
+	bsr.w	ClipPose
+.nopose
+	ENDC
+	ENDC
 	GADR	G_VIEW1,a0
 	jsr	(a0)
 	GADR	G_VIEW2,a0
@@ -555,7 +857,9 @@ PreRender
 
 ; Main loop, after the part that draws. Give the game its real state back.
 PostRender
-	moveq	#STEP,d7
+	move.b	_skip(pc),d0
+	bne.b	.noswap			; a step without a frame
+	moveq	#TICK,d7
 	bsr.w	Blend
 	lea	_quiet(pc),a0
 	tst.b	(a0)
@@ -563,18 +867,223 @@ PostRender
 	sf	(a0)
 	lea	_hudpost(pc),a1
 	bsr.w	HudPut
+	GADR	V_COUNT,a0
+	addq.w	#1,(a0)
 .st
 	IFD	DIFFTEST
 	bsr.w	DiffMark
 	ENDC
+	IFD	PIXTEST
+	bsr.w	PixChk
+	ENDC
+	IFD	SLOWDRAW
+	; Test build: each frame takes SLOWDRAW fields more.
+	move.l	_fields(pc),d0
+	add.l	#SLOWDRAW*PALINC,d0
+.slow	cmp.l	_fields(pc),d0
+	bhi.b	.slow
+	ENDC
+	IFND	FIELDWAIT
+	move.l	_buf(pc),d0
+	bne.b	.early
+	ENDC
 	GADR	G_SWAP,a0
 	jsr	(a0)
+	bra.b	.shown
+	; With the draw buffer the next pass does not write to a screen at once. So
+	; do not wait for the field here: WaitFlip waits before the first write.
+.early	GADR	G_FLIP,a0
+	jsr	(a0)
+	lea	_flipat(pc),a0
+	move.l	_fields(pc),(a0)
+	bsr.w	TNow			; the time that this frame took
+	sub.l	_t0(pc),d0
+	cmp.l	#2000,d0
+	bls.b	.dur
+	move.l	#2000,d0
+.dur	add.w	_dur(pc),d0
+	lsr.w	#1,d0
+	move.w	d0,_dur-_flipat(a0)
+	IFD	PACELOG
+	; Test build: was the frame shown in the field for which it was drawn?
+	; $e0 = yes, $e4 = shown later, $e8 = shown sooner.
+	move.l	(a0),d0
+	add.l	_inc(pc),d0
+	cmp.l	_pred(pc),d0
+	beq.b	.hit
+	bhi.b	.later
+	addq.l	#1,$e8.w
+	bra.b	.pl
+.later	addq.l	#1,$e4.w
+	bra.b	.pl
+.hit	addq.l	#1,$e0.w
+.pl
+	ENDC
+.shown
+	IFD	LATLOG
+	lea	_latst(pc),a0
+	cmp.b	#2,(a0)
+	bne.b	.nolat
+	clr.b	(a0)
+	move.l	_fields(pc),d0
+	add.l	_inc(pc),d0
+	sub.l	_latat(pc),d0
+	cmp.l	#600,d0
+	bhi.b	.nolat			; not in a round
+	addq.l	#1,$e0.w
+	add.l	d0,$e4.w
+	cmp.l	$e8.w,d0
+	bls.b	.nolat
+	move.l	d0,$e8.w
+.nolat
+	ENDC
 	lea	_frames(pc),a0
 	addq.l	#1,(a0)
 	IFD	FRAMECOUNT
 	move.l	(a0),$f8.w
 	ENDC
+.noswap
+	IFD	PIXTEST
+	move.b	_skip(pc),d0
+	beq.b	.pk
+	lea	_pixok(pc),a0
+	sf	(a0)
+.pk
+	ENDC
 	moveq	#0,d0
+	rts
+
+; Wait until the display shows the screen of the last swap. The frame interrupt
+; copies the copper lists after the last line of the display. From then on the
+; other screen is hidden.
+WaitFlip
+	IFD	NOFLIPWAIT
+	rts				; test build: no wait
+	ENDC
+	move.l	d0,-(sp)
+.w	move.l	_fields(pc),d0
+	cmp.l	_flipat(pc),d0
+	beq.b	.w
+	move.l	(sp)+,d0
+	rts
+
+; d0 = the time now, in display lines. The frame interrupt adds the lines of a
+; field to _tl. The beam position gives the lines since the interrupt.
+TNow	movem.l	d1-d2,-(sp)
+.again	move.l	_fields(pc),d2
+	move.l	_tl(pc),d0
+	move.l	$dff004,d1
+	cmp.l	_fields(pc),d2
+	bne.b	.again
+	bsr.b	SinceIrq
+	add.l	d1,d0
+	movem.l	(sp)+,d1-d2
+	rts
+; d1 = VPOSR and VHPOSR: d1 = lines since the frame interrupt
+SinceIrq
+	lsr.l	#8,d1
+	and.l	#$1ff,d1
+	sub.w	_irqline(pc),d1
+	bpl.b	.p
+	add.w	_lines(pc),d1
+	bpl.b	.p
+	moveq	#0,d1
+.p	rts
+
+; d0 = lines of work until the swap of a frame: d0 = the value of _fields when
+; the display shows that frame. That is after the first frame interrupt that
+; follows the swap.
+ShowTime
+	movem.l	d1-d3,-(sp)
+	move.l	d0,d3
+.again	move.l	_fields(pc),d2
+	move.l	$dff004,d1
+	cmp.l	_fields(pc),d2
+	bne.b	.again
+	bsr.b	SinceIrq
+	add.l	d1,d3			; lines from the last interrupt to the swap
+	moveq	#0,d1
+	move.w	_lines(pc),d1
+	add.l	_inc(pc),d2
+	moveq	#8-1,d0
+.n	cmp.l	d1,d3
+	blo.b	.done
+	sub.l	d1,d3
+	add.l	_inc(pc),d2
+	dbf	d0,.n
+.done	move.l	d2,d0
+	movem.l	(sp)+,d1-d3
+	rts
+
+; Replaces the routine that swaps the screens and waits for the next field. The
+; craft selection screen uses it, and that screen moves and turns its objects
+; by a fixed amount in each pass. So a pass takes PACE fields at least. An
+; Amiga 500 needs about 5 fields for a pass and never waits here.
+PACE	= 3
+SwapPace
+	bsr.w	RowsOff
+	move.l	a0,-(sp)
+	GADR	G_FLIP,a0
+	jsr	(a0)
+	GADR	G_WAIT,a0
+	jsr	(a0)
+	lea	_lastswap(pc),a0
+.w	move.l	_fields(pc),d0
+	sub.l	(a0),d0
+	cmp.l	#PACE*PALINC,d0
+	blo.b	.w
+	move.l	_fields(pc),(a0)
+	movea.l	(sp)+,a0
+	rts
+
+; Find the field rate: the highest line that the beam reaches in a field is 312
+; on PAL and 262 on NTSC. Set the time units for one field.
+FieldRate
+	movem.l	d0-d3/a0,-(sp)
+	lea	$dff004,a0
+	moveq	#0,d2			; highest line
+	moveq	#2,d3			; pass the start of a field two times
+	moveq	#0,d1			; line of the read before
+.rd	move.l	(a0),d0
+	lsr.l	#8,d0
+	and.w	#$1ff,d0
+	move.w	d0,-(sp)
+	move.l	(a0),d0			; read again: a read at the end of a line
+	lsr.l	#8,d0			; can give a wrong line
+	and.w	#$1ff,d0
+	cmp.w	(sp)+,d0
+	bne.b	.rd
+	cmp.w	d1,d0
+	bhs.b	.same
+	subq.w	#1,d3
+	beq.b	.done
+	moveq	#0,d2			; the first start of a field: measure from here
+.same	move.w	d0,d1
+	cmp.w	d2,d0
+	bls.b	.rd
+	move.w	d0,d2
+	bra.b	.rd
+.done	lea	_inc(pc),a0
+	addq.w	#1,d2
+	move.w	d2,_lines-_inc(a0)
+	cmp.w	#288,d2
+	bhs.b	.pal
+	moveq	#NTSCINC,d0
+	move.l	d0,(a0)
+.pal	movem.l	(sp)+,d0-d3/a0
+	rts
+
+; Replaces the two calls that make the polygons of the ground. A step without a
+; frame continues at the instruments: it makes and draws no polygons.
+PolyGate
+	move.b	_skip(pc),d0
+	bne.b	.skip
+	GADR	G_GROUND1,a0
+	jsr	(a0)
+	GADR	G_GROUND2,a0
+	jmp	(a0)
+.skip	GADR	G_HUD,a0
+	move.l	a0,(sp)
 	rts
 
 ; The drawing part of the main loop has counters that it changes in each pass:
@@ -633,6 +1142,244 @@ Sfx	move.l	a0,-(sp)
 	tst.b	(sp)+
 .r	rts
 
+	IFD	CLIPTEST
+; Test build: the clip routine of the game ($9A1C) takes the difference of the x
+; and of the y of two corners of a polygon as 16-bit values. Is the true difference
+; larger for an edge? a0 = polygon: type, flags, number of corners, corners (x, y).
+; $e0 = polygons, $e4 = polygons with such an edge, $d8 = largest x difference,
+; $dc = largest y difference. $3a000: 16 bytes for each of the first 64 polygons
+; with such an edge: camera x, z, heading, height, and the two corners.
+ClipChk	movem.l	d0-d6/a0/a2-a3,-(sp)
+	addq.l	#1,$e0.w
+	move.w	4(a0),d6
+	lea	6(a0),a2
+	move.w	d6,d0
+	subq.w	#1,d0
+	lsl.w	#2,d0
+	lea	(a2,d0.w),a3		; the last corner, before the first
+	subq.w	#1,d6
+	bmi.b	.x
+	moveq	#0,d5			; this polygon has an edge that is too long
+.e	move.w	(a2),d0
+	ext.l	d0
+	move.w	(a3),d1
+	ext.l	d1
+	sub.l	d1,d0
+	bpl.b	.p1
+	neg.l	d0
+.p1	cmp.l	$d8.w,d0
+	bls.b	.n1
+	move.l	d0,$d8.w
+.n1	move.w	2(a2),d2
+	ext.l	d2
+	move.w	2(a3),d1
+	ext.l	d1
+	sub.l	d1,d2
+	bpl.b	.p2
+	neg.l	d2
+.p2	cmp.l	$dc.w,d2
+	bls.b	.n2
+	move.l	d2,$dc.w
+.n2	cmp.l	#32767,d0
+	bhi.b	.bad
+	cmp.l	#32767,d2
+	bls.b	.ok
+.bad	tst.w	d5
+	bne.b	.ok
+	moveq	#1,d5
+	move.l	$e4.w,d0
+	addq.l	#1,$e4.w
+	cmp.l	#64,d0
+	bhs.b	.ok
+	lsl.l	#4,d0
+	lea	$3a000,a0
+	add.l	d0,a0
+	movem.l	a1,-(sp)
+	GADR	V_POSX,a1
+	move.w	(a1),(a0)+
+	move.w	V_POSZ-V_POSX(a1),(a0)+
+	move.w	V_HEAD-V_POSX(a1),(a0)+
+	move.w	V_HEIGHT-V_POSX(a1),(a0)+
+	movem.l	(sp)+,a1
+	move.l	(a3),(a0)+
+	move.l	(a2),(a0)+
+.ok	move.l	a2,a3
+	addq.l	#4,a2
+	dbf	d6,.e
+.x	movem.l	(sp)+,d0-d6/a0/a2-a3
+	lea	$63cfc,a1		; the instruction of the game
+	rts
+
+; A random position and heading for this frame. PostRender gives the game its
+; real state back.
+ClipPose
+	lea	_seed(pc),a0
+	move.l	(a0),d0
+	move.l	d0,d1
+	lsl.l	#8,d1
+	lsl.l	#5,d1
+	eor.l	d1,d0
+	move.l	d0,d1
+	swap	d1
+	lsr.w	#1,d1
+	and.l	#$7fff,d1
+	eor.l	d1,d0
+	move.l	d0,d1
+	lsl.l	#5,d1
+	eor.l	d1,d0
+	move.l	d0,(a0)
+	GADR	V_HEAD,a0
+	move.b	d0,1(a0)
+	lsr.l	#8,d0
+	move.w	d0,d5
+	move.w	d0,V_POSZ-V_HEAD(a0)
+	swap	d0
+	eor.w	d5,d0
+	rol.w	#5,d0
+	move.w	d0,d4
+	move.w	d0,V_POSX-V_HEAD(a0)
+	GADR	G_CELLS,a1
+	jmp	(a1)
+_seed	dc.l	$2545f491
+	ENDC
+
+	IFD	PIXTEST
+; Test build, with NOBLEND: is the 3D window of a frame without a step the same
+; as in the frame of the step? $e0 = frames compared, $e4 = different, $e8 = step
+; of the first difference. The window of that step frame is then at $28000 and
+; the different one at $30000, in the layout of the draw buffer.
+PIXLEN	= 3*PLANE+WINROWS*40
+PixChk	movem.l	d0-d2/a0-a1,-(sp)
+	move.l	_buf(pc),d0
+	beq.b	.x
+	move.l	d0,a0
+	moveq	#0,d0
+	moveq	#4-1,d1
+.pl	move.l	a0,a1
+	move.w	#WINROWS-1,d2
+.row	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	addq.l	#8,a1
+	dbf	d2,.row
+	lea	PLANE(a0),a0
+	dbf	d1,.pl
+	lea	_pixsum(pc),a1
+	move.b	_stepped(pc),d1
+	beq.b	.cmp
+	move.l	d0,(a1)
+	st	_pixok-_pixsum(a1)
+	tst.l	$e4.w
+	bne.b	.x
+	lea	$28000,a1
+	bsr.b	.copy
+	bra.b	.x
+.cmp	tst.b	_pixok-_pixsum(a1)
+	beq.b	.x
+	addq.l	#1,$e0.w
+	cmp.l	(a1),d0
+	beq.b	.x
+	addq.l	#1,$e4.w
+	cmp.l	#1,$e4.w
+	bne.b	.x
+	lea	$30000,a1
+	bsr.b	.copy
+	GADR	V_COUNT,a0
+	move.w	(a0),$ea.w
+.x	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+.copy	move.l	_buf(pc),a0
+	move.w	#PIXLEN/4-1,d1
+.c	move.l	(a0)+,(a1)+
+	dbf	d1,.c
+	rts
+_pixsum	dc.l	0
+_pixok	dc.w	0
+	ENDC
+
+	IFD	FLIPTEST
+; Test build: does anything write to the 3D window of the screen that the display
+; shows? The frame interrupt makes a sum of that window after it has set the
+; screen, and again one field later. $e0 = fields compared, $e4 = different.
+; a0 = screen: d0 = sum of its 3D window
+ShownSum
+	movem.l	d1-d2/a1,-(sp)
+	lea	644(a0),a0
+	moveq	#0,d0
+	moveq	#4-1,d1
+.pl	move.l	a0,a1
+	moveq	#WINROWS/8-1,d2		; each 8th line, so that the test is short
+.row	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	add.l	(a1)+,d0
+	rol.l	#1,d0
+	lea	8*40-32(a1),a1
+	dbf	d2,.row
+	lea	PLANE(a0),a0
+	dbf	d1,.pl
+	movem.l	(sp)+,d1-d2/a1
+	rts
+; the screen in the copper list in chip memory
+ShownScr
+	move.w	$53a.w,d0
+	swap	d0
+	move.w	$536.w,d0
+	move.l	d0,a0
+	rts
+; before the copper lists change: the field that ends
+ShownChk
+	bsr.b	ShownScr
+	cmp.l	_shscr(pc),a0
+	bne.b	.x
+	bsr.b	ShownSum
+	addq.l	#1,$e0.w
+	cmp.l	_shsum(pc),d0
+	beq.b	.x
+	addq.l	#1,$e4.w
+.x	rts
+; after the copper lists changed: the field that starts
+ShownNew
+	bsr.b	ShownScr
+	lea	_shscr(pc),a1
+	clr.l	(a1)
+	cmp.l	#$68000,a0
+	beq.b	.ok
+	cmp.l	#$74000,a0
+	bne.b	.x
+.ok	move.l	a0,(a1)
+	bsr.b	ShownSum
+	move.l	d0,_shsum-_shscr(a1)
+.x	rts
+_shscr	dc.l	0
+_shsum	dc.l	0
+	ENDC
+
+
 	IFD	DIFFTEST
 ; Test build: find the variables that the part of the main loop that draws
 ; changes. Before a pass without a step, copy the program from DIFFLO to DIFFHI
@@ -659,7 +1406,11 @@ DiffSave
 	rts
 DiffMark
 	move.b	_stepped(pc),d0
+	IFD	DIFFSTEP
+	beq.b	.x
+	ELSE
 	bne.b	.x
+	ENDC
 	GADR	DIFFLO,a0
 	lea	DIFFCOPY,a1
 	lea	DIFFMAP,a2
@@ -674,6 +1425,163 @@ DiffMark
 	blo.b	.l
 .x	rts
 _diffinit	dc.w	0
+	ENDC
+
+; The routines of the game that make a new object in a free slot. The slave
+; records the slot, so that the frames do not move the new object from the place
+; of the object that had the slot before. _parent has a byte for each slot: $ff =
+; not new, $80 = new, other = new, and made at the place of the object in that slot.
+BornShot
+	move.w	#16,30(a0)		; a shot of the player, who is object 0
+	movem.l	d0-d1/a0,-(sp)
+	moveq	#0,d1
+	bra.b	Born
+BornFire
+	move.w	#32,30(a1)		; a shot of the object a0
+	movem.l	d0-d1/a0,-(sp)
+	bsr.b	Slot
+	move.w	d0,d1
+	cmp.w	#MAXOBJ,d1
+	blo.b	.p
+	moveq	#-128,d1
+.p	move.l	a1,a0
+	bra.b	Born
+BornBang
+	move.w	#8,30(a0)		; an explosion when the player dies
+	bra.b	BornA0
+BornNew	move.w	d0,30(a0)		; a new enemy or pod. Returns to the caller of the game routine
+BornA0	movem.l	d0-d1/a0,-(sp)
+	moveq	#-128,d1
+Born	bsr.b	Slot
+	cmp.w	#MAXOBJ,d0
+	bhs.b	.x
+	lea	_parent(pc),a0
+	move.b	d1,(a0,d0.w)
+.x	movem.l	(sp)+,d0-d1/a0
+	rts
+; a0 = object: d0 = number of its slot
+Slot	move.l	a0,d0
+	sub.l	_delta(pc),d0
+	sub.l	#V_OBJ,d0
+	lsr.l	#6,d0
+	rts
+
+; After a step: give each new object its state of the step before. An object
+; with a parent starts at the place where the parent was then. So a shot leaves
+; the craft that the frame shows. Other new objects do not move in this step.
+Births	lea	_parent(pc),a0
+	lea	_old+8(pc),a1
+	lea	_cur+8(pc),a2
+	moveq	#MAXOBJ-1,d0
+.b	move.b	(a0),d1
+	cmp.b	#$ff,d1
+	beq.b	.next
+	st	(a0)
+	move.w	(a2),(a1)
+	move.w	2(a2),2(a1)
+	move.w	4(a2),4(a1)
+	move.w	6(a2),6(a1)
+	move.w	8(a2),8(a1)
+	move.w	10(a2),10(a1)
+	move.w	12(a2),12(a1)
+	tst.b	d1
+	bmi.b	.next
+	ext.w	d1
+	lea	_parent(pc),a3
+	cmp.b	#$ff,(a3,d1.w)
+	bne.b	.next			; the parent is new too, and comes later
+	mulu.w	#OBJSNAP,d1
+	lea	_old+8(pc),a3
+	add.w	d1,a3
+	lea	_cur+8(pc),a4
+	move.w	(a4,d1.w),d1
+	beq.b	.next
+	cmp.w	(a3),d1
+	bne.b	.next			; the parent changed its kind
+	move.w	2(a3),2(a1)
+	move.w	4(a3),4(a1)
+	move.w	6(a3),6(a1)
+.next	addq.l	#1,a0
+	lea	OBJSNAP(a1),a1
+	lea	OBJSNAP(a2),a2
+	dbf	d0,.b
+	rts
+
+	IFD	IDTEST
+; Test build: record each new object, and each object that is not new and moved
+; more than IDTEST units in a step, or whose timer (byte 34) went up. 12 bytes at
+; $3a000 for each: step, slot (bit 7 = new, bit 6 = with a parent), kind, x and z
+; movement, timer before and after, kind before. The long word at $f4 has the number.
+IdLog	movem.l	d2-d5/a4-a5,-(sp)
+	lea	_parent(pc),a0
+	lea	_old+8(pc),a1
+	lea	_cur+8(pc),a2
+	lea	_life(pc),a4
+	GADR	V_OBJ+34,a5
+	moveq	#0,d5
+.l	move.b	(a0)+,d1
+	move.w	2(a2),d2
+	sub.w	2(a1),d2
+	move.w	6(a2),d3
+	sub.w	6(a1),d3
+	move.b	(a5),d4
+	cmp.b	#$ff,d1
+	bne.b	.new
+	move.w	(a2),d0
+	beq.b	.nx
+	cmp.w	(a1),d0
+	bne.b	.nx
+	cmp.b	(a4),d4
+	bhi.b	.log
+	move.w	d2,d0
+	bpl.b	.p1
+	neg.w	d0
+.p1	cmp.w	#IDTEST,d0
+	bhi.b	.log
+	move.w	d3,d0
+	bpl.b	.p2
+	neg.w	d0
+.p2	cmp.w	#IDTEST,d0
+	bls.b	.nx
+.log	move.b	d5,d1
+	bra.b	.wr
+.new	tst.b	d1
+	smi	d0
+	move.b	d5,d1
+	or.b	#$c0,d1
+	tst.b	d0
+	beq.b	.wr
+	and.b	#$bf,d1
+.wr	lea	_logn(pc),a3
+	move.l	(a3),d0
+	cmp.l	#2000,d0
+	bhs.b	.nx
+	addq.l	#1,(a3)
+	move.l	(a3),$f4.w
+	mulu.w	#12,d0
+	lea	$3a000,a3
+	add.l	d0,a3
+	move.l	a0,-(sp)
+	GADR	V_COUNT,a0
+	move.w	(a0),(a3)+
+	move.l	(sp)+,a0
+	move.b	d1,(a3)+
+	move.b	1(a2),(a3)+
+	move.w	d2,(a3)+
+	move.w	d3,(a3)+
+	move.b	(a4),(a3)+
+	move.b	d4,(a3)+
+	move.w	(a1),(a3)+
+.nx	move.b	d4,(a4)+
+	lea	OBJSNAP(a1),a1
+	lea	OBJSNAP(a2),a2
+	lea	OBJSIZE(a5),a5
+	addq.w	#1,d5
+	cmp.w	#MAXOBJ,d5
+	blo.w	.l
+	movem.l	(sp)+,d2-d5/a4-a5
+	rts
+_life	ds.b	MAXOBJ
 	ENDC
 
 ; The game counts its steps here.
@@ -799,7 +1707,7 @@ Blend	lea	_old(pc),a2
 .lin	move.w	(a3)+,d0
 	sub.w	(a2),d0
 	muls.w	d7,d0
-	divs.w	#STEP,d0
+	divs.w	#TICK,d0
 	add.w	(a2)+,d0
 	rts
 ; the same for an angle in the low byte. A turn of more than TURNMAX in one step
@@ -813,7 +1721,7 @@ Blend	lea	_old(pc),a2
 .a1	cmp.w	#TURNMAX,d1
 	bhi.b	.jump
 	muls.w	d7,d0
-	divs.w	#STEP,d0
+	divs.w	#TICK,d0
 	add.b	1(a2),d0
 	move.w	(a3)+,d1
 	addq.l	#2,a2
@@ -994,12 +1902,52 @@ BufCopy	lea	_dirty(pc),a0
 	sf	(a0)
 	move.l	_buf(pc),d0
 	beq.b	.no
+	bsr.w	WaitFlip
+	IFD	NOCOPY
+	rts				; test build: the time of the frame without the copy
+	ENDC
 	move.l	d0,a0
 	move.l	_win(pc),a1
-	moveq	#4-1,d1
+	movem.l	d3/a2,-(sp)
+	; Chip memory is slow. _rows knows which lines of each bitplane of each
+	; screen have only 0 bits or only 1 bits. Such a line is not copied again
+	; when the buffer has the same.
+	lea	_rows(pc),a2
+	cmp.l	#$70000,a1
+	blo.b	.s0
+	lea	4*WINROWS(a2),a2
+.s0	moveq	#4-1,d1
 .pl	move.w	#WINROWS-1,d2
 	movem.l	a0-a1,-(sp)
-.row	move.l	(a0)+,(a1)+
+.row	move.l	(a0),d0
+	beq.b	.u
+	addq.l	#1,d0
+	bne.b	.cp
+	subq.l	#1,d0
+.u	cmp.l	4(a0),d0
+	bne.b	.cp
+	cmp.l	8(a0),d0
+	bne.b	.cp
+	cmp.l	12(a0),d0
+	bne.b	.cp
+	cmp.l	16(a0),d0
+	bne.b	.cp
+	cmp.l	20(a0),d0
+	bne.b	.cp
+	cmp.l	24(a0),d0
+	bne.b	.cp
+	cmp.l	28(a0),d0
+	bne.b	.cp
+	moveq	#1,d3			; 1 = only 0 bits, 2 = only 1 bits
+	sub.b	d0,d3
+	IFD	ROWS
+	cmp.b	(a2),d3
+	beq.b	.skip
+	ENDC
+	move.b	d3,(a2)
+	bra.b	.do
+.cp	clr.b	(a2)
+.do	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
@@ -1009,11 +1957,31 @@ BufCopy	lea	_dirty(pc),a0
 	move.l	(a0)+,(a1)+
 	addq.l	#8,a0
 	addq.l	#8,a1
+.nx	addq.l	#1,a2
 	dbf	d2,.row
 	movem.l	(sp)+,a0-a1
 	lea	PLANE(a0),a0
 	lea	PLANE(a1),a1
 	dbf	d1,.pl
+	movem.l	(sp)+,d3/a2
+	rts
+.skip
+	IFD	ROWTEST
+	; Test build: does the screen have what _rows says? $e0 = lines not
+	; copied, $e4 = lines that were different.
+	addq.l	#1,$e0.w
+	move.l	a1,-(sp)
+	moveq	#8-1,d3
+.rt	cmp.l	(a1)+,d0
+	beq.b	.rt1
+	addq.l	#1,$e4.w
+	moveq	#0,d3
+.rt1	dbf	d3,.rt
+	move.l	(sp)+,a1
+	ENDC
+	lea	40(a0),a0
+	lea	40(a1),a1
+	bra.b	.nx
 .no	rts
 
 ; The game's routines that copy the visible screen to the hidden screen and back.
@@ -1040,7 +2008,19 @@ CopyScr	move.w	#40000/16-1,d0
 	movem.l	(sp)+,d0/a0-a1
 	rts
 
+; Something other than BufCopy writes to the 3D window of a screen: _rows is not
+; valid.
+RowsOff	movem.l	d0/a0,-(sp)
+	lea	_rows(pc),a0
+	move.w	#2*4*WINROWS/4-1,d0
+.c	clr.l	(a0)+
+	dbf	d0,.c
+	movem.l	(sp)+,d0/a0
+	rts
+
 Flush	movem.l	d0-d2/a0-a1,-(sp)
+	bsr.b	RowsOff
+	bsr.w	WaitFlip
 	bsr.w	BufCopy
 	move.l	_win(pc),d0
 	beq.b	.no
@@ -1059,8 +2039,10 @@ Clear	movem.l	d0/d2/a0-a1,-(sp)
 	GADR	V_WIN,a0
 	move.l	(a0),a0
 	cmp.l	_buf(pc),a0
-	bne.b	.scr
-	lea	_dirty(pc),a1
+	beq.b	.buf
+	bsr.b	RowsOff
+	bra.b	.scr
+.buf	lea	_dirty(pc),a1
 	st	(a1)
 .scr
 	move.w	#4*WINROWS-1,d0
@@ -1100,24 +2082,55 @@ TextBuf	move.w	sr,-(sp)
 	move.w	(sp)+,ccr
 	rts
 
+_rows		ds.b	2*4*WINROWS	; for each screen, bitplane and line of the 3D window, see BufCopy
 _buf		dc.l	0	; draw buffer in ExpMem, 0 = none
 _win		dc.l	0	; 3D window on the hidden screen
 _dirty		dc.b	0	; the game has drawn in the buffer
 		dc.b	0
 
 SNAPLEN	= 8+MAXOBJ*OBJSNAP
-_fields		dc.l	0	; fields since the start
-_laststep	dc.l	-STEP	; field of the last step of the world
+_fields		dc.l	0	; time since the start, in units
+_inc		dc.l	PALINC	; units for one field
+_lastswap	dc.l	0	; time of the last pass of the craft selection screen
+_flipat		dc.l	0	; time of the last swap of the main loop
+_tl		dc.l	0	; time of the last frame interrupt, in display lines
+_ttop		dc.l	0	; time of the top of this pass, in lines
+_t0		dc.l	0	; time when the drawing of this frame started, in lines
+	IFD	PACELOG
+_pred		dc.l	0
+	ENDC
+_lines		dc.w	312	; display lines in one field
+_irqline	dc.w	249	; line of the frame interrupt
+_dur		dc.w	312	; lines from the start of the drawing to the swap
+_pre		dc.w	0	; lines from the top of a pass to the start of the drawing
+_laststep	dc.l	-TICK	; time of the last step of the world
 _lasttop	dc.l	0	; field of the last pass of the main loop
 _frames		dc.l	0	; drawn frames
 _stepped	dc.b	0	; this pass of the main loop did a step
 _slow		dc.b	0
 _quiet		dc.b	0	; a frame without a step: no sound effects
+_blended	dc.b	0	; the last frame showed a state between two steps
+_catch		dc.b	0	; catch-up is on: fast memory and a draw buffer
+_skip		dc.b	0	; this pass draws no frame
+_skipped	dc.b	0	; passes without a frame, in a row
 		dc.b	0
+	IFD	FRAMECOUNT
+_rawfields	dc.l	0
+_dropped	dc.l	0	; time that the catch-up dropped, in units
+	ENDC
 _labels		dc.l	0	; V_LABELS after the last step
 	IFD	BLENDLOG
 _logn		dc.l	0
 	ENDC
+	IFD	IDTEST
+_logn		dc.l	0
+	ENDC
+	IFD	LATLOG
+_latat		dc.l	0
+_lastmx		dc.w	0
+_latst		dc.w	0
+	ENDC
+_parent		dcb.b	MAXOBJ,$ff	; new objects of this step, see Births
 _hudpre		ds.b	HUDLEN
 _hudpost	ds.b	HUDLEN
 _fresh		dc.b	0

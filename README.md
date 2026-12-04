@@ -183,7 +183,9 @@ The enhanced slave does these things on a 68020 or better with fast memory:
 - It runs the game program from fast memory.
 - The game draws the 3D view into fast memory with the CPU, instead of using the blitter.
 - It keeps the game at one speed. The game world changes 8.33 times each second on
-  every fast machine. That is the speed of the original slave on an accelerated Amiga.
+  every fast machine, on PAL and on NTSC. That is the speed of the original slave on an
+  accelerated Amiga. If a frame takes too long, the game speed stays and the frame rate
+  goes down.
 - It draws as many frames as the machine can. Between two changes of the game world it
   puts the camera and all objects at the positions in between, so the movement is smooth.
 
@@ -192,8 +194,8 @@ Frame rates measured in the FS-UAE emulator, in the opening scene of the first r
 | Machine | Original slave | Enhanced slave |
 |---|---|---|
 | Amiga 500 (68000) | 5.5 | 5.5 |
-| 68020 at 33 MHz with fast memory | 8.5 | 25 |
-| 68020 at 100 MHz with fast memory | 8.3 | 33 to 37 |
+| 68020 at 33 MHz with fast memory | 8.5 | 33 |
+| 68020 at 100 MHz with fast memory | 8.3 | 47 to 50 |
 
 The numbers are frames each second. An Amiga 500 gets no higher frame rate.
 
