@@ -44,10 +44,10 @@ turns the search for expansion memory off, so the stacks of the game and the dat
 objects are in chip memory. The enhanced slave gives the game 224 KB of fast memory. On a
 68020 at 33 MHz the frame rate at the start of the first level went from 29 to 43.
 
-### Fixed game speed
+### Fixed step rate
 
 The original game measures its own frame rate and does 1, 2 or 3 logic steps for each
-frame. This holds the game speed only up to 20 frames each second. A faster machine
+frame. This holds the step rate only up to 20 frames each second. A faster machine
 runs the game too fast.
 
 On a 68020 or better, the enhanced slave uses the schedule of the A500: one game cycle
@@ -125,7 +125,7 @@ The tested disk is the original release as an IPF image with the SHA-256
 - If an object moves 512 units or more in one step, the slave does not divide that
   movement. The object jumps, as in the original game.
 - The gain needs fast memory. If WHDLoad takes the expansion memory from chip memory or
-  from slow memory, the game speed is correct but the frame rate stays near 10.
+  from slow memory, the step rate is correct but the frame rate stays near 10.
 - The slave draws one frame for each game cycle at least. If the machine is a logic
   step late after that, the slave adds a third logic step, as the original game does at
   7 frames or less.
@@ -406,10 +406,10 @@ memory if 256 KB or more of expansion memory are free (`cmpi.l #262144,44(a5)` a
 | `$C486`, `$C576` | `move.w #0,2170(a5)` | `jsr _fade0` | map view without fades |
 | `$C494` | `move.w #255,2170(a5)` | `jsr _fade255` | map view without fades |
 | `$1AA56` | `bsr $1AA84`, `jsr $B086` | `jsr _mapblock` | do not draw the empty squares of the map |
-| `$AE64` | 1 to 3 calls of `$1362A`, then `$C9E0` | `jmp _cycle` | fixed game speed and frames between the steps, 68020 or better |
+| `$AE64` | 1 to 3 calls of `$1362A`, then `$C9E0` | `jmp _cycle` | fixed step rate and frames between the steps, 68020 or better |
 | 14 addresses from `$1BD1C` to `$1EF74` | `movem.l REGS,ADDRESS` (`48F9`) | `trap #1` (`4E41`) | writes of instructions, 68020 or better |
 
-### Fixed game speed (`_cycle`)
+### Fixed step rate (`_cycle`)
 
 The slave counts time in half lines of the display: the field counter of the game
 multiplied by 626, plus two times the beam line (`_clock`). A logic step is 1565 (2.5
@@ -541,7 +541,7 @@ Steps on the way, on the 68020 at 33 MHz:
 | Build | Frames each second | Time of one frame |
 |---|---|---|
 | engine in fast memory, timing of the game | 26 to 30, game too fast | not measured |
-| fixed game speed, one frame for each logic step, cache off | 20 | 1.93 fields |
+| fixed step rate, one frame for each logic step, cache off | 20 | 1.93 fields |
 | the same, instruction cache on | 20 | 1.68 fields |
 | frames between the logic steps | 34, 26 to 28 | 1.67 fields |
 | ground square 448, moved 128 | 29, 20 to 27 | not measured |

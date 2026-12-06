@@ -332,7 +332,7 @@ drvwalk	dc.l	0			; address of $2010a in the copy
 drv3rd	dc.l	0			; the third screen, 0 = none
 
 ;--------------------------------------------------------------------------------------
-; Stage 2: a fixed game speed, and frames between the steps.
+; Stage 2: a fixed step rate, and frames between the steps.
 ;
 ; The main loop ($171fa) does the logic ($2973e keys, $25688 stolen car, $26ee6 traffic,
 ; $2026e player, $2180e, $2494a, $21e62, $270fe), then the camera ($2a3e6), the 3D

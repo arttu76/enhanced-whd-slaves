@@ -61,7 +61,7 @@ Corridor
 	clr.l	(a0)
 	lea	.shadow(pc),a2		; parts of the program, to fast memory
 .part	move.l	(a2)+,d0
-	beq.w	CorStage2		; then stage 2: a fixed game speed
+	beq.w	CorStage2		; then stage 2: a fixed step rate
 	move.l	d0,a0
 	move.l	(a2)+,a1
 	bsr.w	Shadow
@@ -410,7 +410,7 @@ corpend	dc.l	0,0			; the shadow that waits: character (0 = none), byte
 	CNOP	0,4
 
 ;---------------------------------------------------------------------------
-; Stage 2: a fixed game speed, and frames between the steps.
+; Stage 2: a fixed step rate, and frames between the steps.
 ;
 ; The main loop of the game ($175ca) does one step of the game logic and draws one
 ; frame in each pass: the walk of the player ($26138, it multiplies with the fields

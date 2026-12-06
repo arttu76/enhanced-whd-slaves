@@ -6,7 +6,7 @@
 ;           starts at 44, so the game makes the same frames with every step
 ; TESTBANK=1 the pointer starts at x = 120, so the player flies a left circle
 ; TESTCLIMB=1 the pointer starts at y = 105, so the player climbs
-; Stage 2 (fixed game speed, frames between the steps), see FlyTop:
+; Stage 2 (fixed step rate, frames between the steps), see FlyTop:
 ; FRAMECOUNT drawn frames, fields and steps in the longs at $f0, $f4, $f8
 ; NOBLEND   steps at the fixed pace, each frame shows the state of the last step
 ; ALLSTEP   a step in each pass (the logic still gets FLY_STEP fields)

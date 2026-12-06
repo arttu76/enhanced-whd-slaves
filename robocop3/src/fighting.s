@@ -640,7 +640,7 @@ fgtnext	dc.b	0			; chooses the slot of a new screen
 FgtReal	ds.l	60			; the fill routines
 
 ; ---------------------------------------------------------------------------
-; Stage 2: a fixed game speed, and frames between the steps.
+; Stage 2: a fixed step rate, and frames between the steps.
 ;
 ; A step of the game logic is due each FSTEP fields. The pass of the main loop that
 ; does no step runs no logic call: no keys ($4f42c), no logic ($1e41e-$1f9a0), no

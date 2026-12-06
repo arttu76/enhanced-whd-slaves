@@ -1,4 +1,4 @@
-; RoboCop 3 enhanced slave, FLYING.3D stage 2: a fixed game speed, and frames between
+; RoboCop 3 enhanced slave, FLYING.3D stage 2: a fixed step rate, and frames between
 ; the steps of the game logic. Included by flying.s.
 ;
 ; The original main loop ($171ae) does in each pass: swap, logic, camera, render (with

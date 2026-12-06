@@ -53,7 +53,7 @@ EXPSIZE	= STACK+ENGROOM+HISTROOM+POOL
 HISCORE	= $AACA			;high score table, in the engine block
 LOADLEN	= $3D400		;length of the loaded file
 LOADSUM	= $92DD7A04		;sum of its longs, for the supported game version
-; Game routines and variables that the fixed game speed uses.
+; Game routines and variables that the fixed step rate uses.
 STEP	= $1362A		;one logic step: runs the script of every object
 RENDER	= $C9E0			;draws one frame and shows it
 FIELDS	= $50BE			;long, counts the fields (the game's VBL interrupt)
@@ -524,14 +524,15 @@ _smc	movem.l	d0/a0-a1,-(sp)
 	or.w	#$0008,d0		;CI: clear the instruction cache
 	dc.l	$4E7B0002		;movec d0,cacr
 	bra.b	.done
-.c040	dc.w	$F489			;cinvl ic,(a1)
+.c040	dc.w	$F4E9			;cpushl bc,(a1): write data out, then clear both caches
 	lea	(11,a1),a1
-	dc.w	$F489			;cinvl ic,(a1)
+	dc.w	$F4E9			;cpushl bc,(a1)
+	nop
 .done	movem.l	(sp)+,d0/a0-a1
 	rte
 
 ;======================================================================
-; Fixed game speed.
+; Fixed step rate.
 ; The game does its logic in two parts. The cycle part (controls, timers, new
 ; enemies) runs one time for each frame. The step part (STEP, the scripts of
 ; all objects) runs one, two or three times for each frame: the game counts

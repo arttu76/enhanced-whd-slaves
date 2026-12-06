@@ -533,7 +533,7 @@ _waitswap
 
 _ingamewaitswap
 		; original code
-		move.w	$3b79,$3b79c
+		move.w	$3b79a,$3b79c
 		clr.w	$3b79a
 		; v1.4 waited for BufferSwapped here. Enhanced framerate: _doswap waits
 		; frame rate limit
@@ -640,7 +640,7 @@ _drawnum
 	ENDC
 
 ;--------------------------------
-; Enhanced framerate: fixed game speed. The in-game main loop ($128ea-$13194) runs one world step
+; Enhanced framerate: fixed step rate. The in-game main loop ($128ea-$13194) runs one world step
 ; per pass ($12940-$12964) and draws every $7e002th pass, so the game's speed is the
 ; machine's pass rate. Here a world step runs only when the field clock (FrameCounter, one
 ; count per field) reaches _nexttick, every TICKFIELDS fields; every other pass only draws.

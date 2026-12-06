@@ -20,10 +20,10 @@ Paths in this file are relative to the `powermonger/` directory. The exceptions 
 
 The base for the comparison is version 1.4.1 of the original slave.
 
-### Fixed game speed
+### Fixed step rate
 
 The original game runs one world step per pass of its main loop, and a pass lasts as long
-as the drawing. The game speed is therefore the drawing speed of the machine. An A500 needs
+as the drawing. The step rate is therefore the drawing speed of the machine. An A500 needs
 12 to 13 fields per pass, which gives about 4 world ticks per second. Version 1.4 on a
 50 MHz 68030 with fast memory needs about 4 fields per pass, so the world runs about three
 times too fast. CUSTOM2 of version 1.4 limits the rate of the passes, and with it the frame
@@ -76,9 +76,9 @@ mark the shadows stale, which makes the next copy complete.
 
 | Machine | What the slave does |
 |---|---|
-| 68000 or 68010 | Fixed game speed. Drawing stays in chip memory, as in the original. CUSTOM1=2 turns the fast memory path on if WHDLoad has the extra memory. |
-| 68020 or better with fast memory | Fixed game speed, drawing and terrain renderer in fast memory, copy of changed parts only. |
-| 68020 or better without fast memory, or CUSTOM1=1 | Fixed game speed. Drawing stays in chip memory. |
+| 68000 or 68010 | Fixed step rate. Drawing stays in chip memory, as in the original. CUSTOM1=2 turns the fast memory path on if WHDLoad has the extra memory. |
+| 68020 or better with fast memory | Fixed step rate, drawing and terrain renderer in fast memory, copy of changed parts only. |
+| 68020 or better without fast memory, or CUSTOM1=1 | Fixed step rate. Drawing stays in chip memory. |
 
 The slave needs 512 KB of chip memory and asks WHDLoad for 512 KB more (`ws_ExpMem`,
 optional), as version 1.4 does. Without that memory the slave draws in chip memory. With
@@ -291,7 +291,7 @@ The swap routine (`$1a6c`) exchanges `BitplanePtr1` and `BitplanePtr2`, toggles
 ### Game time
 
 The original game advances the world once per pass, and a pass lasts as long as the
-drawing. The game speed is therefore the machine's drawing speed:
+drawing. The step rate is therefore the machine's drawing speed:
 
 | Machine, opening view of the land of the QUICKSTART test build | Fields per pass | World ticks per second |
 |---|---|---|
