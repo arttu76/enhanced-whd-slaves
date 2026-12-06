@@ -12,7 +12,7 @@
 ; Enhanced slave version 2.0, 04.12.2026
 ; - the game program and its stack are in fast memory (ExpMem) on a 68020 or better
 ; - the main loop draws the 3D window in a buffer in fast memory, with the CPU only
-; - fixed game speed: a step of the game world each 6 fields (8.33 each second)
+; - fixed step rate: a step of the game world each 6 fields (8.33 each second)
 ; - frames between the steps show positions between the last two steps
 ; - a fast machine that is late does steps without a drawn frame
 ; - the step takes the same time on PAL and NTSC
@@ -69,7 +69,8 @@ _expmem	dc.l	-FASTSIZE	; ws_ExpMem, optional
 .copy	dc.b	"1990 Millennium",0
 .info	dc.b	"installed by Dark Angel & StingRay",10
 	dc.b	"V1.1 (27.10.2017)",10
-	dc.b	"Enhanced slave version",10
+	dc.b	"Custom enhanced slave",10
+	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
 	dc.b	"Version 2.0 "
 	INCBIN	".date"
 	dc.b	0
@@ -443,10 +444,10 @@ CopCopy	move.l	_delta(pc),d0
 	rts
 
 ;---------------------------------------------------------------------------
-; Enhanced slave version: fixed game speed.
+; Enhanced slave version: fixed step rate.
 ;
 ; The main loop of the game does one step of the game world and then draws one
-; frame. So the speed of the game follows the frame rate. These hooks do a step
+; frame. So the step rate follows the frame rate. These hooks do a step
 ; of the world only each STEP fields. The frames between two steps show the
 ; camera and the objects at positions between the last two steps.
 ;

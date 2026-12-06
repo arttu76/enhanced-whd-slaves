@@ -580,7 +580,7 @@ The built slave is `dist/688AttackSub.slave` at the repository root.
 ## Credits
 
 The original slave and its source are by JOTD, from Wepl sources. This slave keeps their
-credit ("adapted by JOTD") and adds the line "Enhanced slave version". The source came
+credit ("adapted by JOTD") and adds the lines "Custom enhanced slave" and the URL of this repository. The source came
 from `688AttackSub.lha` (WHDLoad install version 1.2).
 
 The history of the original slave is in the ReadMe of its install package

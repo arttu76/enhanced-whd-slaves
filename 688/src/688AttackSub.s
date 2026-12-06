@@ -78,11 +78,8 @@ slv_keyexit	= $5D	; num '*'
 
 
 DECL_VERSION:MACRO
-	dc.b	"2.0"
-	IFD BARFLY
-		dc.b	" "
-		INCBIN	"T:date"
-	ENDC
+	dc.b	"2.0 "
+	INCBIN	".date"
 	ENDM
 
 assign
@@ -95,7 +92,8 @@ slv_name		dc.b	"688 Attack Sub"
 			dc.b	0
 slv_copy		dc.b	"1990 Electronic Arts",0
 slv_info		dc.b	"adapted by JOTD",10
-		dc.b	"Enhanced slave version",10,10
+		dc.b	"Custom enhanced slave",10
+		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
 		dc.b	"Version "
 		DECL_VERSION
 		dc.b	0

@@ -95,7 +95,8 @@ slv_name	dc.b	"Shuttle"
 slv_copy	dc.b	"1991 Vektor Grafix/Virgin",0
 slv_info	dc.b	"adapted by Codetapper/Action! & JOTD",10,10
 		dc.b	"from Wepl excellent KickStarter 34.005",10,10
-		dc.b	"Enhanced slave version",10
+		dc.b	"Custom enhanced slave",10
+		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
 		dc.b	"Version "
 		DECL_VERSION
 		dc.b	0

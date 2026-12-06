@@ -45,10 +45,10 @@ With the enhanced slave the main loop of the game draws the 3D window in a buffe
 fast memory. All polygons are filled with the CPU. When a frame is complete, the slave
 copies the window to the screen. The stack of the game is in fast memory too.
 
-### Fixed game speed
+### Fixed step rate
 
 The main loop of the game does one step of the game world and then draws one frame. So
-the game speed follows the frame rate. On an Amiga 500 the opening scene has 5.5 steps
+the step rate follows the frame rate. On an Amiga 500 the opening scene has 5.5 steps
 each second. With the original slave a 68020 has 8.3 to 8.8, so the game is 1.5 times
 as fast there.
 
@@ -59,7 +59,7 @@ on an accelerated Amiga, which is 1.5 times as fast as on an Amiga 500. A test w
 pace of an Amiga 500 (9 fields for one step) felt too slow in play on a real Amiga.
 
 A fast machine keeps this speed also when a frame takes longer than a step. It then does
-steps without a drawn frame, 3 in a row at most, so the game speed stays the same and
+steps without a drawn frame, 3 in a row at most, so the step rate stays the same and
 only the frame rate goes down.
 
 A 68000, or a machine without fast memory, does one step for each frame when it draws
@@ -144,7 +144,7 @@ The tested disk is an IPF image with the SHA-256
   original. The craft selection screen runs at 16.7 passes each second on a fast
   machine, against about 10 on an Amiga 500.
 - On NTSC the music and the sound of the game run from the frame interrupt 60 times each
-  second, as with the original slave. The slave corrects only the game speed.
+  second, as with the original slave. The slave corrects only the step rate.
 - A new enemy, pod or explosion shows at its first position for one step and moves from
   the next step on.
 - The time from a mouse movement to the first frame that shows a result is 6.6 fields
@@ -186,7 +186,7 @@ Nothing. The slave contains no game data. To run the slave you need the installe
 | `-DNOBUF` | No draw buffer: the game draws on the screen |
 | `-DNOSTACK` | The stack stays in chip memory |
 | `-DNOCPUFILL` | Plain polygons use the blitter. Use it together with `-DNOBUF` |
-| `-DNOSTEP` | No fixed game speed: one step for each frame |
+| `-DNOSTEP` | No fixed step rate: one step for each frame |
 | `-DSTEP=9` | The number of fields for one step of the game world. The default is 6. With 9 the game runs at the pace of an Amiga 500 |
 | `-DDIFFTEST` | With `-DFRAMECOUNT`: the slave records which words of the program (`$1300` to `$13000`) the drawing part of the main loop changes, as a bit map at `$3A000` in chip memory |
 | `-DPODTEST=65` | Each step makes object 2 a pod (kind 65, a shield pod) in front of the player. Use it to see the name of a pod in the view |
@@ -252,7 +252,7 @@ emulator. The tests in the table were made in the FS-UAE emulator with the A500 
 | Sprite and bitplane pointers in the copper lists | 68020 at 33 MHz | all in chip memory |
 
 A person also played the slave on a real accelerated Amiga and judged the frame rate,
-the controls and the game speed. The step of 6 fields is the result of that test. The
+the controls and the step rate. The step of 6 fields is the result of that test. The
 name of a pod that the game made itself and the end of a completed round were correct
 there. No measurements were made there.
 
@@ -320,7 +320,7 @@ The main loop is at `$1D66` to `$1FB2`. One pass does this:
 | `$1F8A` | swap the screens and wait for the next field (`$2778`) |
 | `$1FAC` | count the pass in `$3DFA` |
 
-The game has no clock in this loop. The game speed is the number of passes.
+The game has no clock in this loop. The step rate is the number of passes each second.
 
 ### Camera and objects
 
@@ -418,7 +418,7 @@ The slave counts time in units. `FieldRate` measures the highest line of the bea
 field before the game starts. A PAL field (312 lines) is 6 units and an NTSC field (262
 lines) is 5 units. A step is 36 units on both.
 
-### Fixed game speed (`LoopTop`, `CountStep`, `Every16`)
+### Fixed step rate (`LoopTop`, `CountStep`, `Every16`)
 
 `LoopTop` is at the top of the main loop. It does a step when 6 fields have passed since
 the last step. Then the pass continues as in the original. If no step is due, it clears
@@ -584,7 +584,7 @@ Steps of development on the 68020 at 33 MHz:
 | Build | Frames each second |
 |---|---|
 | version 1.1 | 8.5 |
-| program in fast memory, fixed game speed | 16.7 |
+| program in fast memory, fixed step rate | 16.7 |
 | and plain polygons with the CPU | 16.7 |
 | and draw buffer in fast memory | 22 to 25 |
 | and stack in fast memory | 25 |
@@ -592,7 +592,7 @@ Steps of development on the 68020 at 33 MHz:
 | the same without the wait before a step (`NOSTEPWAIT`) | 34.7 |
 | the same without the copy of the buffer (`NOCOPY`, no picture) | 37.5 |
 
-With the program in fast memory but without the fixed game speed, a round ended after a
+With the program in fast memory but without the fixed step rate, a round ended after a
 few seconds with no input, because the game ran several times too fast.
 
 Random input (joystick, mouse, both fire buttons), 68020 at 33 MHz, test build

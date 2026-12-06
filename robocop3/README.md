@@ -61,7 +61,7 @@ memory and puts a jump at the old place.
   display can still show.
 - The fight redraws only the parts of its background picture that the last frame changed.
 
-### Fixed game speed
+### Fixed step rate
 
 Each program does one step of the game logic and then draws one frame. Most of the game
 moves by a fixed amount in each step: enemies, traffic, shots, animations, the fight. So

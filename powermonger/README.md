@@ -641,7 +641,7 @@ instructions in a profile, so 68030 profiles need `--uae_mmu_model=0`.
 - Media support for the original install: Peter Schreck and Harley Kingston.
 - Upstream source: `https://github.com/wepl/winstalls`, `games/Powermonger`, commit
   `c12fcf04`.
-- This version adds the line "Enhanced slave version" to the slave info. The enhancements
+- This version adds the lines "Custom enhanced slave" and the URL of this repository to the slave info. The enhancements
   were written by AI.
 
 The ReadMe of the original install package (<https://www.whdload.de/games/Powermonger.html>)

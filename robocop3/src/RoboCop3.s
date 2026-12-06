@@ -53,7 +53,8 @@ expmem	dc.l	-FASTSIZE	; ws_ExpMem, optional
 .copy	dc.b	"1992 Ocean",0
 .info	dc.b	"installed & fixed by Mr.Larmer",10
 	dc.b	"Version 1.3 (14.07.1999)",10
-	dc.b	"Enhanced slave version",10
+	dc.b	"Custom enhanced slave",10
+	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
 	dc.b	"Version 2.0 "
 	INCBIN	".date"
 	dc.b	0

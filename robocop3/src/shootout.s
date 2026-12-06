@@ -187,7 +187,7 @@ ShoSwap	bsr.w	WaitFlip
 	jmp	$180da			; the copper list, as the game
 
 ; Stage 2: is a step of the game logic due in this pass? One step each SHO_STEP fields
-; (ticks), so the game speed depends only on the field counter. A late machine (a pass
+; (ticks), so the step rate depends only on the field counter. A late machine (a pass
 ; longer than a step) does a step in each pass until it is in time again, at most
 ; 2 steps behind; more is dropped (as the original game, which only gets slower).
 ShoStep	movem.l	d0/a0,-(sp)

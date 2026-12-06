@@ -8,10 +8,10 @@ the game with extra features.
 |---|---|---|---|
 | 688 Attack Sub | `dist/688AttackSub.slave` | [688 Attack Sub slave 1.2](https://www.whdload.de/games/688AttackSub.html) by JOTD | the graphics of the PC VGA version |
 | Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
-| RoboCop 3 | `dist/RoboCop3.slave` | [RoboCop 3 slave 1.3](https://www.whdload.de/games/RoboCop3.html) by Mr.Larmer | a much higher frame rate on fast Amigas, with the game speed of an Amiga 500 |
+| RoboCop 3 | `dist/RoboCop3.slave` | [RoboCop 3 slave 1.3](https://www.whdload.de/games/RoboCop3.html) by Mr.Larmer | a much higher frame rate on fast Amigas, with the step rate of an Amiga 500 (steps of the game world each second) |
 | Shuttle | `dist/Shuttle.slave` | [Shuttle slave 1.0](https://www.whdload.de/games/Shuttle.html) by Codetapper/Action and JOTD | a higher frame rate and more detailed 3D graphics on fast Amigas, and fixes for bugs that could leave the screen black for the whole game |
 | Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
-| Thunderstrike | `dist/Thunderstrike.slave` | [Thunderstrike slave 1.1](https://www.whdload.de/games/Thunderstrike.html) by Dark Angel and StingRay | a much higher frame rate on fast Amigas, with a fixed game speed |
+| Thunderstrike | `dist/Thunderstrike.slave` | [Thunderstrike slave 1.1](https://www.whdload.de/games/Thunderstrike.html) by Dark Angel and StingRay | a much higher frame rate on fast Amigas, with a fixed step rate (steps of the game world each second) |
 
 The authors of the original slaves did the hard work: they made these games run from a
 hard disk. The enhanced slaves only add to that work. Each slave keeps the full credits
@@ -73,7 +73,7 @@ only a few times each second.
 
 The enhanced slave separates the two. The game world always runs at the speed of an
 Amiga 500. The machine draws as many frames as it can between the steps of the world.
-The result is a much higher frame rate on an accelerated Amiga, with the game speed that
+The result is a much higher frame rate on an accelerated Amiga, with the step rate that
 the designers intended.
 
 Frame rates measured in the FS-UAE emulator:
@@ -154,7 +154,7 @@ highest detail:
 
 The numbers are frames each second. The enhanced slave draws more detail in these
 numbers (with the detail of the original, it draws 10.6 and 15.4). The game itself draws 17.2 frames each second at
-most. The game adjusts its simulation to the frame time, so the game speed does not
+most. The game adjusts its simulation to the frame time, so the speed of objects does not
 change.
 
 The picture shows the launch pad in the running demo, with the original slave and with
@@ -215,7 +215,7 @@ The enhanced slave does these things on a 68020 or better with fast memory:
 - The game draws the 3D view into fast memory with the CPU, instead of using the blitter.
 - It keeps the game at one speed. The game world changes 8.33 times each second on
   every fast machine, on PAL and on NTSC. That is the speed of the original slave on an
-  accelerated Amiga. If a frame takes too long, the game speed stays and the frame rate
+  accelerated Amiga. If a frame takes too long, the step rate stays and the frame rate
   goes down.
 - It draws as many frames as the machine can. Between two changes of the game world it
   puts the camera and all objects at the positions in between, so the movement is smooth.
@@ -276,7 +276,8 @@ FS-UAE. You supply the Kickstart ROM and WHDLoad.
 Every slave in this repository follows these rules:
 
 - The slave keeps the full credits of the author of the original slave.
-- The enhancements have one credit line: "Enhanced slave version". They name no person,
+- The enhancements add two lines to the slave info: "Custom enhanced slave" and the URL
+  of this repository. They name no person other than in the URL,
   because an AI wrote them. The AI needed a lot of guidance from a person on what to
   write and how to write it, but that guidance does not make the person an author.
 - The enhanced features are always on. The slave needs no custom tooltype to turn them on.

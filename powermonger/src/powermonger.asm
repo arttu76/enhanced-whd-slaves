@@ -68,8 +68,9 @@ _name		dc.b	"Powermonger",0
 _copy		dc.b	"1990 Bullfrog Productions",0
 _info		dc.b	"installed & fixed by Wepl",10
 		dc.b	"update by paraj",10
-		dc.b	"Enhanced slave version",10
-		dc.b	"version 2.0b "
+		dc.b	"Custom enhanced slave",10
+		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
+		dc.b	"Version 2.0b "
 		INCBIN	".date"
 		dc.b	0
 		dc.b	"$VER: Powermonger.Slave 2.0b "
