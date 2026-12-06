@@ -507,6 +507,12 @@ the renderer relocation (see
 partial copy `$4626`, `$1aa7e`, `$1add0`-`$1add9` and `$1ad26`-`$1ad2f` (see
 [Copy only changed screen parts](#copy-only-changed-screen-parts)).
 
+Fixed in v1.4.1: the patch at `$129a2` repeats the two game instructions that it
+overwrites. Version 1.4.1 has `move.w $3b79,$3b79c`, with one digit missing. The game
+code reads `$3b79a`. On a 68000 with CUSTOM1=2, the read from the odd address stopped
+the game with an Address Error when the first game started. On a 68020 or later the
+read gave a wrong value but no visible fault. The slave now reads `$3b79a`.
+
 A test build with `QUICKSTART=1` also skips the name entry (`$136bc`), starts a random land
 (`$13712`) and sets the random seed to constants (`$137ce`, `$bb5a`, `$bc62`).
 

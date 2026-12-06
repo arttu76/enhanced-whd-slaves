@@ -503,8 +503,13 @@ In fast memory the instruction cache can hold the old instructions of a loop tha
 game has changed. The trap handler `_smc` reads the register mask and the address behind
 the `trap #1`, compares the registers with the instructions at the address, and returns
 if they are equal. If not, it writes the three longwords and removes them from the cache:
-with the `CI` bit of the CACR on a 68020 or 68030, with two `cinvl ic` on a 68040 or
+with the `CI` bit of the CACR on a 68020 or 68030, with two `cpushl bc` on a 68040 or
 68060. The handler runs in supervisor mode, so it needs no user stack.
+
+An earlier version used `cinvl ic`. With copyback cache on a 68040 or 68060, the new
+instructions can still be in the data cache and not in memory. The instruction cache
+then reads the old instructions from memory again. `cpushl bc` writes the data cache
+line to memory and then clears both caches. Nobody has tested this on a 68040 or 68060.
 
 ### High scores
 
