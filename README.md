@@ -1,4 +1,4 @@
-# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger, Shuttle, Simulcra and Thunderstrike
+# Enhanced WHDLoad slaves: 688 Attack Sub, Powermonger, RoboCop 3, Shuttle, Simulcra and Thunderstrike
 
 This repository has improved WHDLoad slaves for Amiga games. A slave is the small file
 that lets WHDLoad run a game from a hard disk. Each slave here is the original slave of
@@ -8,6 +8,7 @@ the game with extra features.
 |---|---|---|---|
 | 688 Attack Sub | `dist/688AttackSub.slave` | [688 Attack Sub slave 1.2](https://www.whdload.de/games/688AttackSub.html) by JOTD | the graphics of the PC VGA version |
 | Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
+| RoboCop 3 | `dist/RoboCop3.slave` | [RoboCop 3 slave 1.3](https://www.whdload.de/games/RoboCop3.html) by Mr.Larmer | a much higher frame rate on fast Amigas, with the game speed of an Amiga 500 |
 | Shuttle | `dist/Shuttle.slave` | [Shuttle slave 1.0](https://www.whdload.de/games/Shuttle.html) by Codetapper/Action and JOTD | a higher frame rate and more detailed 3D graphics on fast Amigas, and fixes for bugs that could leave the screen black for the whole game |
 | Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
 | Thunderstrike | `dist/Thunderstrike.slave` | [Thunderstrike slave 1.1](https://www.whdload.de/games/Thunderstrike.html) by Dark Angel and StingRay | a much higher frame rate on fast Amigas, with a fixed game speed |
@@ -34,7 +35,7 @@ You do not have to change anything else. No tooltypes are necessary.
 |---|---|
 | `dist/` | the built slaves, ready to copy |
 | `images/` | comparison screenshots, in one directory for each game |
-| `688/`, `powermonger/`, `shuttle/`, `simulcra/`, `thunderstrike/` | one directory for each game: source and one `README.md` |
+| `688/`, `powermonger/`, `robocop3/`, `shuttle/`, `simulcra/`, `thunderstrike/` | one directory for each game: source and one `README.md` |
 | `tools/` | the setup and build scripts that all games share |
 
 ## 688 Attack Sub
@@ -90,6 +91,36 @@ on machines with a 68020 or better and fast memory.
 The options of the original slave still work.
 
 Technical details: [`powermonger/README.md`](powermonger/README.md).
+
+## RoboCop 3
+
+The original game does one step of the game logic for each frame that it draws, and the
+original slave runs everything from chip memory. An accelerated Amiga therefore gets only
+a few more frames each second than an Amiga 500, and the game runs a little faster there.
+
+The enhanced slave does these things on a 68020 or better with fast memory:
+
+- It runs the 3D engine, the polygon fill and the busiest routines of each scene from
+  fast memory, and draws lines and clears screens with the CPU.
+- It keeps the game at the speed of an Amiga 500, measured for each scenario, on every
+  fast machine.
+- It draws as many frames as the machine can. Between two steps of the game it puts the
+  camera and the moving objects at the positions in between, so the movement is smooth.
+
+Frame rates measured in the FS-UAE emulator on a 68020 at 33 MHz with fast memory, in
+play:
+
+| Scenario | Original slave | Enhanced slave |
+|---|---|---|
+| 1 and 2, corridor | 8 to 8.5 | 23 to 29 |
+| 3, driving | 7 | 20 |
+| 4, flying | 10 | 27 to 34 |
+| 5, fight | 9 | 25 |
+
+The numbers are frames each second. An Amiga 500 gets no higher frame rate. Only the PAL
+version of the game gets the enhancement.
+
+Technical details: [`robocop3/README.md`](robocop3/README.md).
 
 ## Shuttle
 
