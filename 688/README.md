@@ -586,7 +586,8 @@ from `688AttackSub.lha` (WHDLoad install version 1.2).
 The history of the original slave is in the ReadMe of its install package
 (<https://www.whdload.de/games/688AttackSub.html>).
 
-The enhancements (version 2.0) were written by AI.
+The enhancements were written by AI. The slave keeps version 1.2, the version of the slave
+it is based on.
 
 688 Attack Sub is copyright 1990 Electronic Arts. The PC pictures are part of the PC
 version of the game.

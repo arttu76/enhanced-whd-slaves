@@ -1,7 +1,8 @@
 # RoboCop 3: enhanced WHDLoad slave
 
 This project extends the WHDLoad slave of Mr.Larmer (slave version 1.3) for Digital
-Image Design's RoboCop 3 (Ocean, 1992). The slave is version 2.0.
+Image Design's RoboCop 3 (Ocean, 1992). The slave is version 1.3, the same as the
+slave it is based on.
 
 The enhancement has these parts:
 

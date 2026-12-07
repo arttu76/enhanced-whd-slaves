@@ -1,7 +1,8 @@
 # Powermonger: enhanced WHDLoad slave
 
-This project extends the WHDLoad slave of Wepl (version 1.4.1, with the 1.4 update by Paraj
-and Wepl) for Bullfrog's Powermonger (1990, Electronic Arts). The slave is version 2.0b.
+This project extends the WHDLoad slave of Wepl (version 1.5, with the 1.4 update by Paraj
+and Wepl and the 1.5 game bug fixes by Thomas Severinsen) for Bullfrog's Powermonger (1990,
+Electronic Arts). The slave is version 1.5, the same as the slave it is based on.
 
 The enhancement is called Enhanced framerate. It has three parts:
 
@@ -11,14 +12,17 @@ The enhancement is called Enhanced framerate. It has three parts:
   of the screen go to chip memory.
 
 No tooltype is needed. The enhancement is always on. The options of the original slave
-(CUSTOM1, CUSTOM2, CUSTOM3) work as before.
+(CUSTOM1, CUSTOM2, CUSTOM3, CUSTOM4) work as before.
 
 Paths in this file are relative to the `powermonger/` directory. The exceptions are
 `tools/setup`, `tools/build`, `toolchain/` and `dist/`, which are at the repository root.
 
 ## What the slave changes
 
-The base for the comparison is version 1.4.1 of the original slave.
+The base for the comparison is version 1.5 of the original slave. Version 1.5 adds optional
+fixes for bugs in the game code to version 1.4.1 (CUSTOM4, all off by default). The slave has
+them unchanged. Most measurements and tests in this file were made with version 1.4.1 as the
+base, before version 1.5 existed.
 
 ### Fixed step rate
 
@@ -87,15 +91,16 @@ tables, the renderer copy and the two shadows (32000 bytes each).
 
 CUSTOM1 selects the fast memory path: Auto (0), Off (1), On (2). Auto turns it on for a
 68020 or better. Version 1.4 turns it on for a 68030 or better. That is the only change to
-an original option. CUSTOM2 (frame rate limit) and CUSTOM3 (trainer options) are unchanged.
+an original option. CUSTOM2 (frame rate limit), CUSTOM3 (trainer options) and CUSTOM4 (game bug fixes) are
+unchanged.
 
 A machine benefits in two ways. Every machine faster than an A500 gets the correct game
 speed. A 68020 or better with fast memory also gets a higher frame rate.
 
 ## Install
 
-1. Install the game with the original install package of Wepl (Powermonger 1.4.1 from
-   whdload.de).
+1. Install the game with the original install package of Wepl (Powermonger 1.5 from
+   whdload.de). The install package 1.4.1 also works.
 2. Copy `dist/Powermonger.slave` over `Powermonger.Slave` in the game drawer.
 
 No tooltype is needed. This works on a real Amiga and in any emulator, for example FS-UAE
@@ -110,6 +115,7 @@ decoded with valid checksums. These are the inputs of the tests:
 | File | What | SHA-256 |
 |---|---|---|
 | `Powermonger.lha` | the install package 1.4.1 from whdload.de | `7fbcd87c45a2e1de99443938bbd486284fe311a36250e35a2d6ea5bf14ccd2a3` |
+| `Powermonger.lha` | the install package 1.5 from whdload.de | `22a6d64a3e8cb8736a9cda7ade1cbc4d4c876ba7601f022f242bd60dcc1cd227` |
 | `PowerMonger.ipf` | an image of the original disk | `ed45f984baecb61760a9b32e8397dd284a68ba16013f75bcd96a8a97f81efec8` |
 
 The slave accepts a second decruncher variant of `RUN_PROG` that some cracks have. No crack
@@ -479,7 +485,10 @@ then differs, which is the worst case for the comparison.
 
 ### Slave patches
 
-Wepl's and Paraj's patches (v1.4.1), as published:
+Wepl's and Paraj's patches (v1.4.1), as published. Version 1.5 adds the CUSTOM4 patches
+of Thomas Severinsen (`PL_IFC4X 0` to `4`). They are not listed here. The ReadMe of
+version 1.5 describes them.
+
 
 | Address | Patch |
 |---|---|
@@ -644,9 +653,11 @@ instructions in a profile, so 68030 profiles need `--uae_mmu_model=0`.
 - Original slave: Wepl. The slave info reads "installed & fixed by Wepl".
 - Update 1.4 (fast memory drawing, frame rate limit, trainer options): Paraj and Wepl. The
   slave info reads "update by paraj".
+- Update 1.5 (optional fixes for bugs in the game code, CUSTOM4): Thomas Severinsen. The
+  slave info reads "bug fixes by Thomas Severinsen".
 - Media support for the original install: Peter Schreck and Harley Kingston.
 - Upstream source: `https://github.com/wepl/winstalls`, `games/Powermonger`, commit
-  `c12fcf04`.
+  `2d48a570` (version 1.5). Version 2.0b used commit `c12fcf04` (version 1.4.1).
 - This version adds the lines "Custom enhanced slave" and the URL of this repository to the slave info. The enhancements
   were written by AI.
 
@@ -655,4 +666,6 @@ has the history of the original slave, the requirements, the quit keys and the s
 `sgsaver`. They are still valid for this slave.
 
 Version 2.0b (28.11.2026) of this project adds the changes that this document describes.
+The version of 07.12.2026 uses version 1.5 of the original slave as its base. From then on,
+the version number of the slave is the version of the slave it is based on.
 Report problems with the enhanced slave to this repository, not to the WHDLoad bug form.

@@ -7,7 +7,7 @@ the game with extra features.
 | Game | Slave file | Based on | What the enhanced slave adds |
 |---|---|---|---|
 | 688 Attack Sub | `dist/688AttackSub.slave` | [688 Attack Sub slave 1.2](https://www.whdload.de/games/688AttackSub.html) by JOTD | the graphics of the PC VGA version |
-| Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.4.1](https://www.whdload.de/games/Powermonger.html) by Wepl and Paraj | a much higher frame rate on fast Amigas |
+| Powermonger | `dist/Powermonger.slave` | [Powermonger slave 1.5](https://www.whdload.de/games/Powermonger.html) by Wepl, Paraj and Thomas Severinsen | a much higher frame rate on fast Amigas |
 | RoboCop 3 | `dist/RoboCop3.slave` | [RoboCop 3 slave 1.3](https://www.whdload.de/games/RoboCop3.html) by Mr.Larmer | a much higher frame rate on fast Amigas, with the step rate of an Amiga 500 (steps of the game world each second) |
 | Shuttle | `dist/Shuttle.slave` | [Shuttle slave 1.0](https://www.whdload.de/games/Shuttle.html) by Codetapper/Action and JOTD | a higher frame rate and more detailed 3D graphics on fast Amigas, and fixes for bugs that could leave the screen black for the whole game |
 | Simulcra | `dist/Simulcra.slave` | [Simulcra slave 1.1](https://www.whdload.de/games/Simulcra.html) by Graham/Oxyron and Wepl | a much higher frame rate and a longer view distance on fast Amigas |
@@ -276,8 +276,8 @@ FS-UAE. You supply the Kickstart ROM and WHDLoad.
 Every slave in this repository follows these rules:
 
 - The slave keeps the full credits of the author of the original slave.
-- The enhancements add two lines to the slave info: "Custom enhanced slave" and the URL
-  of this repository. They name no person other than in the URL,
+- The enhancements add two lines at the end of the slave info: "Custom enhanced slave" and
+  the URL of this repository. They name no person other than in the URL,
   because an AI wrote them. The AI needed a lot of guidance from a person on what to
   write and how to write it, but that guidance does not make the person an author.
 - The enhanced features are always on. The slave needs no custom tooltype to turn them on.

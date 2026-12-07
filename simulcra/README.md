@@ -1,7 +1,8 @@
 # Simulcra: enhanced WHDLoad slave
 
 This project extends the WHDLoad slave of Graham/Oxyron and Wepl (slave version 1.1,
-install package 1.1.1) for Graftgold's Simulcra (1990). The slave is version 2.0.
+install package 1.1.1) for Graftgold's Simulcra (1990). The slave is version 1.1, the same as the
+slave it is based on.
 
 The enhancement has these parts:
 

@@ -68,12 +68,10 @@ _expmem	dc.l	-FASTSIZE	; ws_ExpMem, optional
 .name	dc.b	"Thunderstrike",0
 .copy	dc.b	"1990 Millennium",0
 .info	dc.b	"installed by Dark Angel & StingRay",10
-	dc.b	"V1.1 (27.10.2017)",10
+	dc.b	"V1.1 (27.10.2017)"
+	dc.b	10,10
 	dc.b	"Custom enhanced slave",10
-	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
-	dc.b	"Version 2.0 "
-	INCBIN	".date"
-	dc.b	0
+	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",0
 	CNOP	0,4
 
 

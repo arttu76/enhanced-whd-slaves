@@ -52,12 +52,10 @@ expmem	dc.l	-FASTSIZE	; ws_ExpMem, optional
 .name	dc.b	"RoboCop 3",0
 .copy	dc.b	"1992 Ocean",0
 .info	dc.b	"installed & fixed by Mr.Larmer",10
-	dc.b	"Version 1.3 (14.07.1999)",10
+	dc.b	"Version 1.3 (14.07.1999)"
+	dc.b	10,10
 	dc.b	"Custom enhanced slave",10
-	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
-	dc.b	"Version 2.0 "
-	INCBIN	".date"
-	dc.b	0
+	dc.b	"https://github.com/arttu76/enhanced-whd-slaves",0
 	CNOP	0,2
 
 Start	lea	resload(pc),a1

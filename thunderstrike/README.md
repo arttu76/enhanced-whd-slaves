@@ -1,7 +1,8 @@
 # Thunderstrike: enhanced WHDLoad slave
 
 This project extends the WHDLoad slave of Dark Angel and StingRay (slave version 1.1) for
-Millennium's Thunderstrike (1990). The slave is version 2.0.
+Millennium's Thunderstrike (1990). The slave is version 1.1, the same as the
+slave it is based on.
 
 The enhancement has these parts:
 

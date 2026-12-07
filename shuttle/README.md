@@ -2,7 +2,7 @@
 
 This project extends the WHDLoad slave of Codetapper/Action and JOTD (slave version 1.0)
 for "Shuttle: The Space Flight Simulator" by Vektor Grafix (Virgin Games, 1991). The slave
-is version 2.0.
+is version 1.0, the same as the slave it is based on.
 
 The enhancement has these parts:
 

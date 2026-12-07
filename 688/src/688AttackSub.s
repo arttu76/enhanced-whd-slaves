@@ -78,7 +78,7 @@ slv_keyexit	= $5D	; num '*'
 
 
 DECL_VERSION:MACRO
-	dc.b	"2.0 "
+	dc.b	"1.2 "
 	INCBIN	".date"
 	ENDM
 
@@ -91,12 +91,11 @@ slv_name		dc.b	"688 Attack Sub"
 	ENDC
 			dc.b	0
 slv_copy		dc.b	"1990 Electronic Arts",0
-slv_info		dc.b	"adapted by JOTD",10
+slv_info		dc.b	"adapted by JOTD",10,10
+		dc.b	"Version 1.2 (14-nov-10  16:22:36)"
+		dc.b	10,10
 		dc.b	"Custom enhanced slave",10
-		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
-		dc.b	"Version "
-		DECL_VERSION
-		dc.b	0
+		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",0
 slv_CurrentDir:
 	dc.b	"data",0
 

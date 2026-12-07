@@ -91,12 +91,11 @@ _expmem		dc.l	EXPSIZE			;ws_ExpMem
 _name		dc.b	"Simulcra",0
 _copy		dc.b	"1990 Graftgold",0
 _info		dc.b	"adapted by Graham/Oxyron & Wepl",10
+		dc.b	"Version 1.1 (08.11.2003)"
+		dc.b	10,10
 		dc.b	"Custom enhanced slave",10
-		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",10
-		dc.b	"Version 2.0 "
-		INCBIN	".date"
-		dc.b	0
-		dc.b	"$VER: Simulcra.Slave 2.0 "
+		dc.b	"https://github.com/arttu76/enhanced-whd-slaves",0
+		dc.b	"$VER: Simulcra.Slave 1.1 "
 		INCBIN	".date"
 		dc.b	0
 _namehi		dc.b	'Simulcra.hi',0
